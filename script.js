@@ -35,6 +35,8 @@
   ];
   const PRESSURE_TARGET = 1.8;
   const GAME_DURATION = 120;
+  const SUN_SWEEP_DURATION = 600;
+  const SUN_SHIMMER_DURATION = 12;
   const COLLECTOR_LABELS = {
     idle: "STANDBY",
     searching: "SEARCHING",
@@ -77,6 +79,15 @@
 
   function currentPool() {
     return currentLevelData().pool;
+  }
+
+  function updateSun() {
+    const elapsed = GAME_DURATION - state.timer;
+    const phase = (elapsed / SUN_SWEEP_DURATION) * Math.PI * 2 - Math.PI / 2;
+    const shimmerPhase = (elapsed / SUN_SHIMMER_DURATION) * Math.PI * 2;
+    const progress = (Math.sin(phase) + 1) / 2;
+    sun.x = 120 + progress * (W - 240) + Math.sin(shimmerPhase) * 8;
+    sun.y = 112 - Math.sin(Math.PI * progress) * 35 + (Math.cos(shimmerPhase) - 1) * 2;
   }
 
   function roundRect(x, y, width, height, radius) {
@@ -544,7 +555,8 @@
     const remaining = Math.max(0, Math.ceil(state.timer));
     const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
     const seconds = String(remaining % 60).padStart(2, "0");
-    timerElement.textContent = `${minutes}:${seconds}`;
+    const timerText = `${minutes}:${seconds}`;
+    if (timerElement.textContent !== timerText) timerElement.textContent = timerText;
     timerCard.dataset.urgent = String(remaining <= 15);
     collectorStatusElement.dataset.status = state.collectorStatus;
     collectorStatusLabel.textContent = COLLECTOR_LABELS[state.collectorStatus];
@@ -574,6 +586,7 @@
     const beam = getBeam();
     if (state.started && !state.gameOver && !state.isPaused) {
       state.timer = Math.max(0, state.timer - dt);
+      updateSun();
       if (state.timer === 0) {
         finishGame(false);
       } else if (isAimingAt(currentPool(), beam)) {
@@ -612,6 +625,7 @@
     state.isPaused = false;
     state.collectorStatus = "searching";
     mirror.angle = -0.75;
+    updateSun();
     setCompletionContent(true);
     completion.hidden = true;
     hintElement.textContent = "Drag the mirror, or use ← → to turn it";
@@ -623,6 +637,7 @@
   function beginGame() {
     state.started = true;
     state.collectorStatus = "searching";
+    updateSun();
     instructionsDialog.close();
     titleScreen.hidden = true;
     gameShell.hidden = false;

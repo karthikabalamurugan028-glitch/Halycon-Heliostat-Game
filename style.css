@@ -473,16 +473,19 @@ kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; bord
   .intro-copy { max-width: 44%; font-size: 10px; line-height: 1.55; }
   .desktop-break { display: none; }
   .game-hud { top: 9px; left: 9px; right: 9px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
-  .level-card, .progress-card, .timer-card { grid-column: span 2; }
-  .round-card, .collector-card { grid-column: span 3; }
+  .level-card { grid-column: 1 / span 2; grid-row: 1; }
+  .progress-card { grid-column: 3 / span 2; grid-row: 1; }
+  .timer-card { grid-column: 5 / span 2; grid-row: 1; }
+  .round-card { grid-column: 1 / span 3; grid-row: 2; }
+  .collector-card { grid-column: 4 / span 3; grid-row: 2; }
   .hud-card { min-height: 39px; padding: 6px 7px; }
-  .hud-label, .progress-label { font-size: 6px; }
-  .hud-card strong { margin-top: 3px; font-size: 9px; }
+  .hud-label, .progress-label { font-size: 7px; }
+  .hud-card strong { margin-top: 3px; font-size: 10px; }
   .level-card strong { gap: 4px; }
-  .level-name { font-size: 7px; }
-  .round-card strong { font-size: 12px; }
+  .level-name { font-size: 8px; }
+  .round-card strong { font-size: 13px; }
   .round-card small { font-size: 8px; }
-  .timer-card strong { font-size: 12px; }
+  .timer-card strong { font-size: 13px; }
   .collector-status { gap: 5px; font-size: 8px !important; }
   .collector-indicator { width: 6px; height: 6px; }
   .progress-track { height: 3px; margin-top: 7px; }
@@ -519,4 +522,5 @@ kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; bord
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
   }
+  .collector-indicator { animation-duration: .01ms !important; }
 }
