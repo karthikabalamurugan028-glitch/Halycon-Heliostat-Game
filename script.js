@@ -59,11 +59,23 @@
     ctx.closePath();
   }
 
-  function drawBackground() {
-    const sky = ctx.createLinearGradient(0, 0, 0, 420);
-    sky.addColorStop(0, "#bfd9cd");
-    sky.addColorStop(.52, "#dce4cf");
-    sky.addColorStop(1, "#e8d9b8");
+  function smoothShape(points) {
+    ctx.beginPath();
+    const first = points[0];
+    const last = points[points.length - 1];
+    ctx.moveTo((first[0] + last[0]) / 2, (first[1] + last[1]) / 2);
+    for (let i = 0; i < points.length; i++) {
+      const current = points[i];
+      const next = points[(i + 1) % points.length];
+      ctx.quadraticCurveTo(current[0], current[1], (current[0] + next[0]) / 2, (current[1] + next[1]) / 2);
+    }
+    ctx.closePath();
+  }
+
+  function drawBackground() {    const sky = ctx.createLinearGradient(0, 0, 0, 390);
+    sky.addColorStop(0, "#a9c9c1");
+    sky.addColorStop(.56, "#d8dfc9");
+    sky.addColorStop(1, "#f0d9b2");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
@@ -117,6 +129,55 @@
     }
   }
 
+  function drawCoveHorizon() {
+    const distantRock = ctx.createLinearGradient(0, 178, 0, 372);
+    distantRock.addColorStop(0, "#a9c5b5");
+    distantRock.addColorStop(1, "#789c91");
+    ctx.fillStyle = distantRock;
+    smoothShape([[0, 300], [74, 277], [131, 242], [185, 251], [245, 205], [303, 227], [354, 259], [412, 276], [475, 307], [537, 323], [0, 370]]);
+    ctx.fill();
+    smoothShape([[1200, 301], [1137, 276], [1086, 236], [1035, 245], [978, 196], [925, 215], [874, 248], [825, 266], [779, 299], [725, 322], [665, 370], [1200, 370]]);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(240,232,195,.4)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(4, 299);
+    ctx.quadraticCurveTo(43, 288, 74, 277);
+    ctx.quadraticCurveTo(109, 250, 131, 242);
+    ctx.quadraticCurveTo(166, 245, 185, 251);
+    ctx.quadraticCurveTo(218, 216, 245, 205);
+    ctx.quadraticCurveTo(279, 209, 303, 227);
+    ctx.quadraticCurveTo(333, 249, 354, 259);
+    ctx.quadraticCurveTo(389, 267, 412, 276);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(1196, 301);
+    ctx.quadraticCurveTo(1167, 286, 1137, 276);
+    ctx.quadraticCurveTo(1108, 249, 1086, 236);
+    ctx.quadraticCurveTo(1057, 237, 1035, 245);
+    ctx.quadraticCurveTo(1007, 208, 978, 196);
+    ctx.quadraticCurveTo(950, 199, 925, 215);
+    ctx.quadraticCurveTo(898, 235, 874, 248);
+    ctx.quadraticCurveTo(849, 258, 825, 266);
+    ctx.stroke();
+
+    const headland = ctx.createLinearGradient(0, 264, 0, 391);
+    headland.addColorStop(0, "#88a894");
+    headland.addColorStop(1, "#5f897d");
+    ctx.fillStyle = headland;
+    smoothShape([[0, 327], [93, 303], [157, 282], [221, 294], [285, 275], [352, 289], [411, 309], [462, 340], [0, 384]]);
+    ctx.fill();
+    smoothShape([[1200, 326], [1117, 301], [1053, 280], [991, 294], [928, 273], [861, 290], [801, 310], [748, 342], [1200, 384]]);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(227,234,203,.22)";
+    smoothShape([[0, 348], [82, 325], [145, 315], [204, 322], [264, 309], [323, 321], [379, 343], [0, 379]]);
+    ctx.fill();
+    smoothShape([[1200, 348], [1127, 324], [1065, 313], [1004, 322], [943, 308], [884, 320], [826, 343], [1200, 379]]);
+    ctx.fill();
+  }
+
   function drawShore() {
     const rocks = [
       [[0, 366], [44, 351], [101, 359], [133, 345], [178, 354], [217, 341], [259, 358], [276, 379], [251, 405], [194, 417], [128, 410], [71, 423], [0, 409]],
@@ -125,7 +186,7 @@
       [[880, 359], [920, 345], [963, 355], [1007, 339], [1054, 356], [1081, 385], [1063, 413], [1014, 423], [964, 413], [925, 424], [885, 403]],
       [[1080, 360], [1127, 348], [1171, 358], [1200, 352], [1200, 423], [1162, 420], [1115, 429], [1081, 405]]
     ];
-    const rockColors = ["#9a9677", "#aaa181", "#8d9477", "#a99c79", "#8b9278"];
+    const rockColors = ["#989678", "#aaa184", "#8d9478", "#a99c79", "#8b9278"];
     rocks.forEach((shape, i) => {
       ctx.fillStyle = rockColors[i];
       path(shape);
@@ -137,19 +198,48 @@
       ctx.beginPath();
       ctx.ellipse(shape[1][0] + 8, shape[1][1] + 10, 23, 5, -.15, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "rgba(247,237,204,.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(shape[1][0] - 3, shape[1][1] + 7);
+      ctx.quadraticCurveTo(shape[1][0] + 15, shape[1][1] + 2, shape[1][0] + 36, shape[1][1] + 10);
+      ctx.stroke();
     });
 
     ctx.fillStyle = "#c7b68d";
-    path([[0, 398], [62, 405], [129, 392], [190, 406], [244, 394], [275, 405], [265, 441], [220, 458], [157, 451], [111, 470], [56, 455], [0, 461]]);
+    smoothShape([[0, 398], [62, 405], [129, 392], [190, 406], [244, 394], [275, 405], [265, 441], [220, 458], [157, 451], [111, 470], [56, 455], [0, 461]]);
     ctx.fill();
+    ctx.strokeStyle = "rgba(255,246,213,.62)";
+    ctx.lineWidth = 3;
+    smoothShape([[5, 398], [62, 405], [129, 392], [190, 406], [244, 394], [270, 405]]);
+    ctx.stroke();
     ctx.fillStyle = "#c4b38d";
-    path([[514, 401], [554, 393], [595, 408], [621, 397], [665, 412], [683, 442], [654, 461], [598, 453], [550, 468], [510, 447]]);
+    smoothShape([[514, 401], [554, 393], [595, 408], [621, 397], [665, 412], [683, 442], [654, 461], [598, 453], [550, 468], [510, 447]]);
     ctx.fill();
+    ctx.strokeStyle = "rgba(255,246,213,.55)";
+    ctx.lineWidth = 3;
+    smoothShape([[518, 401], [554, 393], [595, 408], [621, 397], [665, 412]]);
+    ctx.stroke();
     ctx.fillStyle = "#c9b991";
-    path([[773, 401], [814, 393], [859, 410], [891, 397], [932, 411], [946, 441], [916, 461], [865, 450], [819, 466], [779, 446]]);
+    smoothShape([[773, 401], [814, 393], [859, 410], [891, 397], [932, 411], [946, 441], [916, 461], [865, 450], [819, 466], [779, 446]]);
     ctx.fill();
+    ctx.strokeStyle = "rgba(255,246,213,.55)";
+    ctx.lineWidth = 3;
+    smoothShape([[777, 401], [814, 393], [859, 410], [891, 397], [932, 411]]);
+    ctx.stroke();
     ctx.fillStyle = "#c6b58c";
-    path([[1057, 404], [1100, 392], [1143, 408], [1190, 398], [1200, 415], [1200, 460], [1154, 456], [1107, 468], [1063, 448]]);
+    smoothShape([[1057, 404], [1100, 392], [1143, 408], [1190, 398], [1200, 415], [1200, 460], [1154, 456], [1107, 468], [1063, 448]]);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,246,213,.55)";
+    ctx.lineWidth = 3;
+    smoothShape([[1062, 404], [1100, 392], [1143, 408], [1190, 398]]);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(245,231,195,.44)";
+    smoothShape([[288, 396], [331, 390], [366, 401], [405, 391], [431, 404], [422, 418], [385, 414], [343, 422], [304, 413]]);
+    ctx.fill();
+    ctx.fillStyle = "rgba(225,213,177,.56)";
+    smoothShape([[692, 406], [716, 400], [742, 406], [755, 420], [741, 428], [710, 421]]);
     ctx.fill();
 
     for (let i = 0; i < 55; i++) {
@@ -162,6 +252,37 @@
     }
   }
 
+  function drawSurfDetails() {
+    const shimmer = .5 + Math.sin(state.time * 1.3) * .5;
+    for (let i = 0; i < 13; i++) {
+      const x = 70 + ((i * 43) % 310) + Math.sin(state.time * .45 + i) * 5;
+      const y = 380 + i * 19;
+      const length = 12 + (i % 4) * 7;
+      ctx.strokeStyle = `rgba(255,224,166,${.12 + shimmer * .12})`;
+      ctx.lineWidth = i % 3 === 0 ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + length * .5, y - 2, x + length, y + 1);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = `rgba(233,246,224,${.36 + shimmer * .12})`;
+    ctx.lineWidth = 2;
+    [
+      [[279, 446], [294, 441], [308, 446], [319, 443]],
+      [[463, 460], [479, 454], [495, 458], [509, 453]],
+      [[681, 461], [698, 455], [713, 460], [728, 456]],
+      [[946, 458], [961, 451], [977, 455], [991, 451]],
+      [[1080, 466], [1095, 460], [1110, 464], [1124, 459]]
+    ].forEach(points => {
+      ctx.beginPath();
+      ctx.moveTo(points[0][0], points[0][1]);
+      ctx.quadraticCurveTo(points[1][0], points[1][1], points[2][0], points[2][1]);
+      ctx.quadraticCurveTo(points[3][0], points[3][1], points[3][0] + 8, points[3][1] + 2);
+      ctx.stroke();
+    });
+  }
+
   function drawTidepool(pool) {
     const pulse = .5 + Math.sin(state.time * 2.2) * .5;
     const r = pool.radius;
@@ -172,13 +293,19 @@
     ctx.ellipse(0, 7, r * 1.55, r * .88, -.12, 0, Math.PI * 2);
     ctx.fill();
     const water = ctx.createRadialGradient(-r * .35, -r * .25, 2, 0, 0, r * 1.35);
-    water.addColorStop(0, state.warmth > 0 ? "#b1d5b9" : "#91bcb1");
-    water.addColorStop(1, "#558d84");
+    water.addColorStop(0, state.warmth > 0 ? "#c8dfbc" : pool.color);
+    water.addColorStop(.48, "#83b8a8");
+    water.addColorStop(1, "#4e8178");
     ctx.fillStyle = water;
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 1.48, r * .76, -.12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(231,229,190,.75)";
+    ctx.strokeStyle = "rgba(66,104,89,.35)";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.52, r * .79, -.12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(244,231,190,.94)";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 1.52, r * .79, -.12, 0, Math.PI * 2);
@@ -187,6 +314,17 @@
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.ellipse(-3, -2, r * .8, r * .37, -.12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(240,221,167,.72)";
+    [[-r * .55, r * .16, 3], [r * .48, -r * .18, 2.5], [r * .08, r * .3, 2]].forEach(([x, y, size]) => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, size, size * .62, -.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.strokeStyle = `rgba(241,246,215,${.38 + pulse * .24})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(r * .22, -r * .12, r * .38, r * .14, -.12, .2, 2.6);
     ctx.stroke();
     ctx.restore();
 
@@ -339,8 +477,10 @@
   function draw() {
     ctx.clearRect(0, 0, W, H);
     drawBackground();
-    pools.forEach(drawTidepool);
+    drawCoveHorizon();
     drawShore();
+    drawSurfDetails();
+    pools.forEach(drawTidepool);
     drawDetails();
     const beam = getBeam();
     const aimed = isAimingAt(currentPool(), beam);
