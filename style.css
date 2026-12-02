@@ -1,0 +1,207 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap');
+
+:root {
+  color-scheme: light;
+  --ink: #24413c;
+  --muted: #71847c;
+  --moss: #527b65;
+  --paper: #f3f5ef;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 82% 4%, rgba(216, 231, 211, .65), transparent 34rem),
+    var(--paper);
+  color: var(--ink);
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+}
+
+button { font: inherit; }
+
+.game-shell {
+  width: min(1120px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: 27px 0 24px;
+}
+
+.topbar, .brand, .top-note, .sound-button, .footer, .legend, .keyboard-hint {
+  display: flex;
+  align-items: center;
+}
+
+.topbar { justify-content: space-between; min-height: 33px; }
+.brand {
+  gap: 10px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-decoration: none;
+}
+.brand b { font-weight: 400; color: #76917f; }
+.brand-mark { color: #d89650; font-size: 19px; line-height: 1; }
+.top-note, .sound-button, .eyebrow, .hud-label, .progress-label, .canvas-caption, .reset-button {
+  font-family: "DM Mono", Consolas, monospace;
+  letter-spacing: .1em;
+}
+.top-note { gap: 8px; color: #73877d; font-size: 9px; }
+.sun-dot { width: 7px; height: 7px; border-radius: 50%; background: #e4a95c; box-shadow: 0 0 0 3px #f4e5cd; }
+.sound-button {
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: #7d8f85;
+  cursor: pointer;
+  font-size: 9px;
+  padding: 8px 0 8px 8px;
+}
+.sound-button span:first-child { font-size: 14px; color: #a4b3a5; }
+.sound-button[aria-pressed="true"] span:first-child { color: #c78645; }
+
+.intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  padding: 35px 2px 20px;
+}
+.eyebrow { margin: 0 0 8px; color: #8a9b8e; font-size: 9px; }
+h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 500; }
+h1 { margin: 0; color: #294740; font-size: clamp(29px, 4vw, 39px); letter-spacing: -.035em; line-height: 1.1; }
+.intro-copy { margin: 0 1px 3px 20px; color: #788a80; font-size: 12px; line-height: 1.8; }
+
+.scene-wrap {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(66, 94, 77, .12);
+  border-radius: 9px;
+  background: #c9ddd1;
+  box-shadow: 0 18px 48px rgba(62, 87, 69, .11), 0 2px 5px rgba(62, 87, 69, .06);
+}
+#game { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; cursor: grab; outline: none; }
+#game:active { cursor: grabbing; }
+#game:focus-visible { outline: 2px solid #f3d37e; outline-offset: -4px; }
+.game-hud {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  left: 17px;
+  right: 17px;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  gap: 9px;
+  pointer-events: none;
+}
+.hud-card {
+  min-height: 48px;
+  padding: 9px 12px;
+  border: 1px solid rgba(255,255,255,.52);
+  border-radius: 5px;
+  background: rgba(248, 249, 239, .83);
+  box-shadow: 0 2px 10px rgba(37, 63, 54, .06);
+  backdrop-filter: blur(7px);
+}
+.hud-label, .progress-label { display: block; color: #82948a; font-size: 8px; }
+.hud-card strong { display: block; margin-top: 4px; color: #35564a; font-size: 12px; font-weight: 600; }
+.round-card { text-align: right; }
+.round-card strong { font-family: "DM Mono", Consolas, monospace; font-size: 16px; }
+.round-card small { color: #a1afa1; font-size: 10px; font-weight: 400; }
+.progress-label { display: flex; justify-content: space-between; }
+.progress-label strong { margin: 0; font: 10px "DM Mono", Consolas, monospace; color: #65866f; }
+.progress-track { height: 4px; margin-top: 8px; overflow: hidden; border-radius: 5px; background: #dce5d8; }
+.progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #dca765, #85a875); transition: width .12s linear; }
+.canvas-caption {
+  position: absolute;
+  z-index: 2;
+  bottom: 13px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: rgba(248, 247, 224, .9);
+  font-size: 8px;
+  text-shadow: 0 1px 5px rgba(34, 64, 54, .5);
+  pointer-events: none;
+}
+.caption-mark { color: #ffe4a3; }
+.caption-sep { opacity: .7; }
+.scene-vignette { position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 0 70px rgba(30, 66, 60, .12); pointer-events: none; }
+.completion {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(31, 62, 54, .3);
+  backdrop-filter: blur(3px);
+}
+.completion[hidden] { display: none; }
+.completion-card {
+  width: min(340px, calc(100% - 32px));
+  padding: 29px 25px 26px;
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 8px;
+  background: #f7f5e9;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(22, 53, 47, .2);
+}
+.completion-icon { color: #d49b58; font-size: 24px; }
+.completion-card .eyebrow { margin-top: 9px; }
+.completion-card h2 { margin: 0; color: #315347; font-size: 30px; }
+.completion-card p:not(.eyebrow) { margin: 9px 0 20px; color: #7c8b7e; font-size: 12px; }
+.completion-card button {
+  border: 0;
+  border-radius: 4px;
+  padding: 11px 16px;
+  background: #527b65;
+  color: #fffdf2;
+  cursor: pointer;
+  font-size: 11px;
+}
+.completion-card button span { margin-left: 12px; color: #d9e3cb; }
+
+.footer { justify-content: space-between; min-height: 53px; color: #788a80; }
+.legend { gap: 8px; font-size: 10px; }
+.legend-sun { color: #d49a58; font-size: 18px; }
+.keyboard-hint { gap: 4px; color: #99a59a; font-size: 9px; }
+kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; border: 1px solid #d5ddd2; border-radius: 3px; background: #f8f8f2; color: #84958a; font: 10px "DM Sans", sans-serif; }
+.keyboard-hint span { margin-left: 5px; }
+.reset-button { border: 0; background: transparent; color: #8c9a8d; cursor: pointer; font-size: 8px; }
+.reset-button:hover, .sound-button:hover { color: #506f5a; }
+.reset-button span { margin-left: 5px; font-size: 13px; }
+
+@media (max-width: 700px) {
+  .game-shell { width: calc(100% - 28px); padding-top: 17px; }
+  .intro { padding: 25px 1px 16px; }
+  .intro-copy { max-width: 44%; font-size: 10px; line-height: 1.55; }
+  .desktop-break { display: none; }
+  .game-hud { top: 9px; left: 9px; right: 9px; grid-template-columns: 1fr 1.25fr 1fr; gap: 5px; }
+  .hud-card { min-height: 39px; padding: 6px 7px; }
+  .hud-label, .progress-label { font-size: 6px; }
+  .hud-card strong { margin-top: 3px; font-size: 9px; }
+  .round-card strong { font-size: 12px; }
+  .round-card small { font-size: 8px; }
+  .progress-track { height: 3px; margin-top: 7px; }
+  .canvas-caption { bottom: 8px; gap: 5px; font-size: 6px; }
+  .footer { min-height: 44px; }
+  .legend { gap: 5px; font-size: 8px; }
+  .legend-sun { font-size: 15px; }
+  .keyboard-hint { display: none; }
+  .reset-button { font-size: 7px; }
+}
+
+@media (max-width: 440px) {
+  .top-note { display: none; }
+  .intro { align-items: start; flex-direction: column; gap: 8px; }
+  .intro-copy { max-width: none; margin: 0; }
+  .scene-wrap { border-radius: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}

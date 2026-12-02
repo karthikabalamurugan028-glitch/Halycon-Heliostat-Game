@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9f2eb">
+  <title>Halcyon Heliostat — A tidepool light puzzle</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Halcyon Heliostat home">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span>HALCYON <b>HELIOSTAT</b></span>
+      </a>
+      <div class="top-note"><span class="sun-dot"></span> LOW TIDE · 04:18 PM</div>
+      <button class="sound-button" id="sound-button" type="button" aria-pressed="false" aria-label="Toggle ambient sound">
+        <span aria-hidden="true">♫</span><span class="sound-label">SOUND OFF</span>
+      </button>
+    </header>
+
+    <section class="intro" aria-labelledby="game-title">
+      <div>
+        <p class="eyebrow">A LITTLE LIGHT, A LOT OF LIFE</p>
+        <h1 id="game-title">The tide is turning.</h1>
+      </div>
+      <p class="intro-copy">Turn the heliostat and guide a ribbon of sunlight<br class="desktop-break"> into the quiet pools below.</p>
+    </section>
+
+    <section class="scene-wrap" aria-label="Tidepool light puzzle">
+      <div class="game-hud">
+        <div class="hud-card">
+          <span class="hud-label">TIDEPOOL</span>
+          <strong id="pool-name">Anemone Cove</strong>
+        </div>
+        <div class="hud-card progress-card">
+          <div class="progress-label"><span>WARM THE POOL</span><strong id="progress-value">0%</strong></div>
+          <div class="progress-track"><span id="progress-fill"></span></div>
+        </div>
+        <div class="hud-card round-card">
+          <span class="hud-label">LIGHTS FOUND</span>
+          <strong><span id="score">0</span><small> / 5</small></strong>
+        </div>
+      </div>
+      <canvas id="game" width="1200" height="675" aria-label="A coastal tidepool. Rotate the heliostat to direct sunlight onto the glowing tidepool." tabindex="0"></canvas>
+      <div class="canvas-caption"><span class="caption-mark">✦</span><span id="hint">Drag the mirror, or use ← → to turn it</span><span class="caption-sep">·</span><span>Find the glow</span></div>
+      <div class="scene-vignette" aria-hidden="true"></div>
+      <div class="completion" id="completion" aria-live="polite" hidden>
+        <div class="completion-card">
+          <span class="completion-icon">✳</span>
+          <p class="eyebrow">THE COVE IS GLOWING</p>
+          <h2>Beautifully done.</h2>
+          <p>You brought a little warmth to every pool.</p>
+          <button id="play-again" type="button">Wander again <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="legend"><span class="legend-sun">☼</span> <span>Turn the mirror to catch the sun</span></div>
+      <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>or drag to aim</span></div>
+      <button id="reset" type="button" class="reset-button">RESET DAY <span aria-hidden="true">↻</span></button>
+    </footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
