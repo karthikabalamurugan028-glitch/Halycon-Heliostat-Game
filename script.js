@@ -408,9 +408,17 @@
 
   function getBeam() {
     const mirror = activeMirror();
-    const incoming = Math.atan2(mirror.y - sun.y, mirror.x - sun.x);
-    const outgoing = 2 * mirror.angle - incoming;
-    return { x: Math.cos(outgoing), y: Math.sin(outgoing), angle: outgoing };
+    const incomingX = mirror.x - sun.x;
+    const incomingY = mirror.y - sun.y;
+    const incomingLength = Math.hypot(incomingX, incomingY);
+    const directionX = incomingX / incomingLength;
+    const directionY = incomingY / incomingLength;
+    const normalX = -Math.sin(mirror.angle);
+    const normalY = Math.cos(mirror.angle);
+    const incidence = directionX * normalX + directionY * normalY;
+    const x = directionX - 2 * incidence * normalX;
+    const y = directionY - 2 * incidence * normalY;
+    return { x, y };
   }
 
   function isAimingAt(pool, beam) {
@@ -423,36 +431,70 @@
     return cross < pool.radius * .72 + 9 && distance < 680;
   }
 
-  function drawBeam(beam, aimed) {
-    const mirror = activeMirror();
-    const endX = mirror.x + beam.x * 720;
-    const endY = mirror.y + beam.y * 720;
-    const spread = aimed ? 17 : 10;
-    const base = Math.atan2(beam.y, beam.x);
+  function rayToBoundary(origin, direction) {
+    const distances = [];
+    if (direction.x > 0) distances.push((W - origin.x) / direction.x);
+    else if (direction.x < 0) distances.push(-origin.x / direction.x);
+    if (direction.y > 0) distances.push((H - origin.y) / direction.y);
+    else if (direction.y < 0) distances.push(-origin.y / direction.y);
+    const distance = Math.min(...distances.filter(value => value >= 0));
+    return {
+      x: origin.x + direction.x * distance,
+      y: origin.y + direction.y * distance
+    };
+  }
+
+  function drawBeamSegment(start, end, startWidth, endWidth, opacity) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy);
+    const perpendicularX = -dy / length;
+    const perpendicularY = dx / length;
     const points = [
-      [sun.x, sun.y],
-      [mirror.x + Math.cos(base - Math.PI / 2) * 7, mirror.y + Math.sin(base - Math.PI / 2) * 7],
-      [endX + Math.cos(base - Math.PI / 2) * spread, endY + Math.sin(base - Math.PI / 2) * spread],
-      [endX + Math.cos(base + Math.PI / 2) * spread, endY + Math.sin(base + Math.PI / 2) * spread],
-      [mirror.x + Math.cos(base + Math.PI / 2) * 7, mirror.y + Math.sin(base + Math.PI / 2) * 7]
+      [start.x + perpendicularX * startWidth / 2, start.y + perpendicularY * startWidth / 2],
+      [end.x + perpendicularX * endWidth / 2, end.y + perpendicularY * endWidth / 2],
+      [end.x - perpendicularX * endWidth / 2, end.y - perpendicularY * endWidth / 2],
+      [start.x - perpendicularX * startWidth / 2, start.y - perpendicularY * startWidth / 2]
     ];
-    const beamGradient = ctx.createLinearGradient(sun.x, sun.y, endX, endY);
-    beamGradient.addColorStop(0, aimed ? "rgba(255,233,163,.16)" : "rgba(255,238,187,.11)");
-    beamGradient.addColorStop(.35, aimed ? "rgba(255,229,154,.37)" : "rgba(255,238,187,.22)");
-    beamGradient.addColorStop(1, aimed ? "rgba(255,231,173,.15)" : "rgba(255,238,187,.08)");
-    ctx.fillStyle = beamGradient;
+    const gradient = ctx.createLinearGradient(start.x, start.y, end.x, end.y);
+    gradient.addColorStop(0, `rgba(255,247,205,${opacity * .45})`);
+    gradient.addColorStop(.42, `rgba(255,230,157,${opacity})`);
+    gradient.addColorStop(1, `rgba(255,242,196,${opacity * .72})`);
+    ctx.fillStyle = gradient;
     path(points);
     ctx.fill();
+  }
+
+  function drawBeam(beam, aimed) {
+    const mirror = activeMirror();
+    const origin = { x: mirror.x, y: mirror.y };
+    const direction = { x: beam.x, y: beam.y };
+    const end = rayToBoundary(origin, direction);
+    const incomingEnd = { x: mirror.x, y: mirror.y };
+    const brightness = aimed ? .72 : .48;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    drawBeamSegment({ x: sun.x, y: sun.y }, incomingEnd, 5, 11, brightness * .75);
+    drawBeamSegment(origin, end, 11, 14, brightness);
+    ctx.restore();
 
     ctx.save();
-    ctx.setLineDash([4, 9]);
-    ctx.strokeStyle = aimed ? "rgba(255,245,197,.8)" : "rgba(255,246,215,.46)";
-    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 8]);
+    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = aimed ? "rgba(255,248,207,.92)" : "rgba(255,246,215,.62)";
     ctx.beginPath();
+    ctx.moveTo(sun.x, sun.y);
+    ctx.lineTo(mirror.x, mirror.y);
     ctx.moveTo(mirror.x, mirror.y);
-    ctx.lineTo(endX, endY);
+    ctx.lineTo(end.x, end.y);
     ctx.stroke();
     ctx.restore();
+
+    const reflectionGlow = ctx.createRadialGradient(mirror.x, mirror.y, 1, mirror.x, mirror.y, 22);
+    reflectionGlow.addColorStop(0, `rgba(255,248,204,${aimed ? .8 : .48})`);
+    reflectionGlow.addColorStop(1, "rgba(255,225,158,0)");
+    ctx.fillStyle = reflectionGlow;
+    ctx.fillRect(mirror.x - 24, mirror.y - 24, 48, 48);
 
     if (aimed) {
       const pool = currentPool();
