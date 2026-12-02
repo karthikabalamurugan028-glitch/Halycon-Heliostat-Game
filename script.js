@@ -6,6 +6,7 @@
   const progressFill = document.getElementById("progress-fill");
   const progressValue = document.getElementById("progress-value");
   const scoreElement = document.getElementById("score");
+  const scoreTotalElement = document.getElementById("score-total");
   const poolNameElement = document.getElementById("pool-name");
   const hintElement = document.getElementById("hint");
   const completion = document.getElementById("completion");
@@ -16,23 +17,28 @@
   const exitMessage = document.getElementById("exit-message");
   const W = 1200;
   const H = 675;
-  const pools = [
-    { name: "Anemone Cove", x: 875, y: 493, radius: 32, color: "#efb678" },
-    { name: "Glasswater Pool", x: 992, y: 406, radius: 29, color: "#a9d8bd" },
-    { name: "Little Kelp Garden", x: 738, y: 532, radius: 33, color: "#e7c982" },
-    { name: "Seafoam Basin", x: 1050, y: 526, radius: 30, color: "#8fcaba" },
-    { name: "Starfish Hollow", x: 815, y: 408, radius: 28, color: "#f0a36f" }
+  const LEVELS = [
+    { name: "Anemone Cove", pool: { x: 875, y: 493, radius: 32, color: "#efb678" } },
+    { name: "Glasswater Pool", pool: { x: 992, y: 406, radius: 29, color: "#a9d8bd" } },
+    { name: "Little Kelp Garden", pool: { x: 738, y: 532, radius: 33, color: "#e7c982" } },
+    { name: "Seafoam Basin", pool: { x: 1050, y: 526, radius: 30, color: "#8fcaba" } },
+    { name: "Starfish Hollow", pool: { x: 815, y: 408, radius: 28, color: "#f0a36f" } }
   ];
+  const PRESSURE_TARGET = 1.8;
   const mirror = { x: 565, y: 312, angle: -0.75 };
   const sun = { x: 120, y: 112 };
   const state = {
-    poolIndex: 0,
-    warmth: 0,
+    currentLevel: 1,
     score: 0,
+    timer: 0,
+    pressure: 0,
+    sunlight: 1,
+    gameOver: false,
+    isPaused: false,
+    collectorStatus: "idle",
     pointerDown: false,
     lastTime: 0,
     time: 0,
-    completed: false,
     started: false,
     soundOn: false,
     audio: null
@@ -48,8 +54,12 @@
     draw();
   }
 
+  function currentLevelData() {
+    return LEVELS[state.currentLevel - 1];
+  }
+
   function currentPool() {
-    return pools[state.poolIndex];
+    return currentLevelData().pool;
   }
 
   function roundRect(x, y, width, height, radius) {
@@ -298,7 +308,7 @@
     ctx.ellipse(0, 7, r * 1.55, r * .88, -.12, 0, Math.PI * 2);
     ctx.fill();
     const water = ctx.createRadialGradient(-r * .35, -r * .25, 2, 0, 0, r * 1.35);
-    water.addColorStop(0, state.warmth > 0 ? "#c8dfbc" : pool.color);
+    water.addColorStop(0, state.pressure > 0 ? "#c8dfbc" : pool.color);
     water.addColorStop(.48, "#83b8a8");
     water.addColorStop(1, "#4e8178");
     ctx.fillStyle = water;
@@ -333,7 +343,7 @@
     ctx.stroke();
     ctx.restore();
 
-    const glimmer = Math.min(1, state.warmth / 1.8);
+    const glimmer = Math.min(1, state.pressure / PRESSURE_TARGET);
     if (glimmer > 0) {
       const halo = ctx.createRadialGradient(pool.x, pool.y, 2, pool.x, pool.y, 62 + pulse * 8);
       halo.addColorStop(0, `rgba(255,225,158,${.1 + glimmer * .3})`);
@@ -341,7 +351,7 @@
       ctx.fillStyle = halo;
       ctx.fillRect(pool.x - 75, pool.y - 75, 150, 150);
     }
-    if (state.warmth > 1.35) {
+    if (state.pressure > 1.35) {
       ctx.fillStyle = `rgba(255,230,173,${.58 + pulse * .3})`;
       ctx.beginPath();
       ctx.arc(pool.x, pool.y, 5 + pulse * 2, 0, Math.PI * 2);
@@ -485,7 +495,7 @@
     drawCoveHorizon();
     drawShore();
     drawSurfDetails();
-    pools.forEach(drawTidepool);
+    LEVELS.forEach(level => drawTidepool(level.pool));
     drawDetails();
     const beam = getBeam();
     const aimed = isAimingAt(currentPool(), beam);
@@ -506,11 +516,12 @@
   }
 
   function updateHud() {
-    const percent = Math.min(100, Math.floor(state.warmth / 1.8 * 100));
+    const percent = Math.min(100, Math.floor(state.pressure / PRESSURE_TARGET * 100));
     progressFill.style.width = `${percent}%`;
     progressValue.textContent = `${percent}%`;
     scoreElement.textContent = String(state.score);
-    if (!state.completed) poolNameElement.textContent = currentPool().name;
+    scoreTotalElement.textContent = ` / ${LEVELS.length}`;
+    if (!state.gameOver) poolNameElement.textContent = currentLevelData().name;
   }
 
   function tick(timestamp) {
@@ -519,23 +530,28 @@
     state.lastTime = timestamp;
     state.time += dt;
     const beam = getBeam();
-    if (state.started && !state.completed) {
+    if (state.started && !state.gameOver && !state.isPaused) {
+      state.timer += dt;
       if (isAimingAt(currentPool(), beam)) {
-        state.warmth = Math.min(1.8, state.warmth + dt);
-        if (state.warmth >= 1.8) {
+        state.collectorStatus = "collecting";
+        state.pressure = Math.min(PRESSURE_TARGET, state.pressure + dt * state.sunlight);
+        if (state.pressure >= PRESSURE_TARGET) {
           state.score++;
-          state.poolIndex++;
-          state.warmth = 0;
-          if (state.poolIndex >= pools.length) {
-            state.completed = true;
+          state.pressure = 0;
+          if (state.currentLevel === LEVELS.length) {
+            state.gameOver = true;
+            state.collectorStatus = "complete";
             completion.hidden = false;
           } else {
-            poolNameElement.textContent = currentPool().name;
+            state.currentLevel++;
+            state.collectorStatus = "searching";
+            poolNameElement.textContent = currentLevelData().name;
             hintElement.textContent = "Lovely — now find the next little glow";
           }
         }
       } else {
-        state.warmth = Math.max(0, state.warmth - dt * .34);
+        state.collectorStatus = "searching";
+        state.pressure = Math.max(0, state.pressure - dt * .34);
       }
     }
     updateHud();
@@ -545,20 +561,25 @@
 
   function resetGame() {
     state.started = true;
-    state.poolIndex = 0;
-    state.warmth = 0;
+    state.currentLevel = 1;
     state.score = 0;
-    state.completed = false;
+    state.timer = 0;
+    state.pressure = 0;
+    state.sunlight = 1;
+    state.gameOver = false;
+    state.isPaused = false;
+    state.collectorStatus = "searching";
     mirror.angle = -0.75;
     completion.hidden = true;
     hintElement.textContent = "Drag the mirror, or use ← → to turn it";
-    poolNameElement.textContent = currentPool().name;
+    poolNameElement.textContent = currentLevelData().name;
     updateHud();
     canvas.focus();
   }
 
   function beginGame() {
     state.started = true;
+    state.collectorStatus = "searching";
     instructionsDialog.close();
     titleScreen.hidden = true;
     gameShell.hidden = false;
