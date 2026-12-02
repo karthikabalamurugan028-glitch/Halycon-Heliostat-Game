@@ -8,7 +8,59 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="game-shell">
+  <main class="title-screen" id="title-screen">
+    <div class="title-landscape" aria-hidden="true">
+      <div class="sun-halo"></div>
+      <div class="sun-rays"></div>
+      <div class="title-sun"></div>
+      <div class="distant-island island-left"></div>
+      <div class="distant-island island-right"></div>
+      <div class="title-ocean">
+        <div class="ocean-glimmer"></div>
+        <div class="ocean-wave wave-one"></div>
+        <div class="ocean-wave wave-two"></div>
+        <div class="ocean-wave wave-three"></div>
+      </div>
+      <div class="foreground-shore"></div>
+    </div>
+    <header class="title-topbar">
+      <a class="brand title-brand" href="#" aria-label="Halcyon Heliostat home">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span>HALCYON <b>HELIOSTAT</b></span>
+      </a>
+      <span class="title-location"><span class="sun-dot"></span> SOMEWHERE BY THE SEA</span>
+    </header>
+    <section class="title-content" aria-labelledby="title-heading">
+      <p class="title-eyebrow"><span></span> A TIDEPOOL LIGHT PUZZLE <span></span></p>
+      <h1 id="title-heading">Halcyon<br><em>Heliostat</em></h1>
+      <p class="title-description">A quiet cove. A turning sun.<br>Bring a little light to the pools below.</p>
+      <nav class="title-actions" aria-label="Main menu">
+        <button class="title-button start-button" id="start-game" type="button">
+          <span>Start game</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="title-button secondary-button" id="open-instructions" type="button">Instructions</button>
+        <button class="title-button exit-button" id="exit-game" type="button">Exit</button>
+      </nav>
+      <p class="exit-message" id="exit-message" role="status" hidden>Thanks for visiting. You can close this tab whenever you're ready.</p>
+    </section>
+    <div class="title-bottom" aria-hidden="true">
+      <span>FOLLOW THE SUNLIGHT</span><span class="bottom-star">✳</span><span>FIND YOUR WAY</span>
+    </div>
+    <dialog class="instructions-dialog" id="instructions-dialog" aria-labelledby="instructions-title">
+      <button class="dialog-close" id="close-instructions" type="button" aria-label="Close instructions">×</button>
+      <span class="dialog-mark" aria-hidden="true">✳</span>
+      <p class="title-eyebrow">A MOMENT OF GUIDANCE</p>
+      <h2 id="instructions-title">Let the light find its way.</h2>
+      <p>Turn the heliostat mirror to catch the sun and guide its beam into each glowing tidepool. Warm all five pools to bring the cove to life.</p>
+      <div class="instruction-controls">
+        <span><kbd>←</kbd> <kbd>→</kbd> Turn the mirror</span>
+        <span><span class="drag-icon" aria-hidden="true">↔</span> Drag the mirror to aim</span>
+      </div>
+      <button class="dialog-play" id="instructions-play" type="button">Got it, let's play <span aria-hidden="true">↗</span></button>
+    </dialog>
+  </main>
+
+  <main class="game-shell" id="game-shell" hidden>
     <header class="topbar">
       <a class="brand" href="#" aria-label="Halcyon Heliostat home">
         <span class="brand-mark" aria-hidden="true">✳</span>
