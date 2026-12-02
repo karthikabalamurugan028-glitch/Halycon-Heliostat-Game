@@ -26,6 +26,9 @@
   const exitMessage = document.getElementById("exit-message");
   const W = 1200;
   const H = 675;
+  const BEAM_COLLISION_PADDING = 8;
+  const MIRROR_INTERACTION_RADIUS = 48;
+  const BEAM_OBSTACLES = [{ x: 650, y: 435, radius: 19 }];
   const LEVELS = [
     {
       name: "Anemone Cove",
@@ -62,6 +65,7 @@
     idle: "STANDBY",
     searching: "SEARCHING",
     collecting: "ILLUMINATING",
+    blocked: "BLOCKED",
     complete: "COMPLETE",
     "time-expired": "TIME EXPIRED"
   };
@@ -462,14 +466,66 @@
     return { x, y };
   }
 
-  function isBeamTouchingCollector(collector, beam) {
+  function firstCircleHitOnSegment(start, end, circle, padding = 0) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return null;
+
+    const directionX = dx / length;
+    const directionY = dy / length;
+    const offsetX = circle.x - start.x;
+    const offsetY = circle.y - start.y;
+    const projectedDistance = offsetX * directionX + offsetY * directionY;
+    const perpendicularDistanceSquared = Math.max(
+      0,
+      offsetX * offsetX + offsetY * offsetY - projectedDistance * projectedDistance
+    );
+    const collisionRadius = circle.radius + padding;
+    if (perpendicularDistanceSquared > collisionRadius * collisionRadius) return null;
+
+    const halfChord = Math.sqrt(collisionRadius * collisionRadius - perpendicularDistanceSquared);
+    const entryDistance = projectedDistance - halfChord;
+    const exitDistance = projectedDistance + halfChord;
+    if (exitDistance < 0 || entryDistance > length) return null;
+
+    const distance = Math.max(0, entryDistance);
+    return {
+      x: start.x + directionX * distance,
+      y: start.y + directionY * distance,
+      distance
+    };
+  }
+
+  function firstObstacleHit(start, end) {
+    let nearestHit = null;
+    BEAM_OBSTACLES.forEach(obstacle => {
+      const hit = firstCircleHitOnSegment(start, end, obstacle, BEAM_COLLISION_PADDING);
+      if (hit && (!nearestHit || hit.distance < nearestHit.distance)) {
+        nearestHit = { ...hit, obstacle };
+      }
+    });
+    return nearestHit;
+  }
+
+  function getBeamCollision(collector, beam) {
     const mirror = activeMirror();
-    const dx = collector.x - mirror.x;
-    const dy = collector.y - mirror.y;
-    const distance = dx * beam.x + dy * beam.y;
-    if (distance < 0) return false;
-    const cross = Math.abs(dx * beam.y - dy * beam.x);
-    return cross < collector.radius + 8;
+    const mirrorPoint = { x: mirror.x, y: mirror.y };
+    const incomingBlocker = firstObstacleHit(sun, mirrorPoint);
+    const rayEnd = rayToBoundary(mirrorPoint, beam);
+    const reflectedBlocker = incomingBlocker ? null : firstObstacleHit(mirrorPoint, rayEnd);
+    const collectorHit = incomingBlocker
+      ? null
+      : firstCircleHitOnSegment(mirrorPoint, rayEnd, collector, BEAM_COLLISION_PADDING);
+    const illuminated = Boolean(
+      collectorHit && (!reflectedBlocker || collectorHit.distance < reflectedBlocker.distance)
+    );
+    const obstructed = Boolean(
+      incomingBlocker ||
+      (reflectedBlocker && (!collectorHit || reflectedBlocker.distance < collectorHit.distance))
+    );
+
+    return { illuminated, obstructed, incomingBlocker, reflectedBlocker };
   }
 
   function rayToBoundary(origin, direction) {
@@ -506,44 +562,72 @@
     ctx.fill();
   }
 
-  function drawBeam(beam, aimed, collector) {
+  function drawBeam(beam, collision, collector) {
     const mirror = activeMirror();
     const origin = { x: mirror.x, y: mirror.y };
     const direction = { x: beam.x, y: beam.y };
-    const end = rayToBoundary(origin, direction);
-    const incomingEnd = { x: mirror.x, y: mirror.y };
-    const brightness = aimed ? .72 : .48;
+    const end = collision.reflectedBlocker || rayToBoundary(origin, direction);
+    const incomingEnd = collision.incomingBlocker || origin;
+    const brightness = collision.illuminated ? .72 : .48;
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     drawBeamSegment({ x: sun.x, y: sun.y }, incomingEnd, 5, 11, brightness * .75);
-    drawBeamSegment(origin, end, 11, 14, brightness);
+    if (!collision.incomingBlocker) drawBeamSegment(origin, end, 11, 14, brightness);
     ctx.restore();
 
     ctx.save();
     ctx.setLineDash([5, 8]);
     ctx.lineWidth = 1.25;
-    ctx.strokeStyle = aimed ? "rgba(255,248,207,.92)" : "rgba(255,246,215,.62)";
+    ctx.strokeStyle = collision.illuminated ? "rgba(255,248,207,.92)" : "rgba(255,246,215,.62)";
     ctx.beginPath();
     ctx.moveTo(sun.x, sun.y);
-    ctx.lineTo(mirror.x, mirror.y);
-    ctx.moveTo(mirror.x, mirror.y);
-    ctx.lineTo(end.x, end.y);
+    ctx.lineTo(incomingEnd.x, incomingEnd.y);
+    if (!collision.incomingBlocker) {
+      ctx.moveTo(mirror.x, mirror.y);
+      ctx.lineTo(end.x, end.y);
+    }
     ctx.stroke();
     ctx.restore();
 
     const reflectionGlow = ctx.createRadialGradient(mirror.x, mirror.y, 1, mirror.x, mirror.y, 22);
-    reflectionGlow.addColorStop(0, `rgba(255,248,204,${aimed ? .8 : .48})`);
+    reflectionGlow.addColorStop(0, `rgba(255,248,204,${collision.incomingBlocker ? 0 : collision.illuminated ? .8 : .48})`);
     reflectionGlow.addColorStop(1, "rgba(255,225,158,0)");
     ctx.fillStyle = reflectionGlow;
     ctx.fillRect(mirror.x - 24, mirror.y - 24, 48, 48);
 
-    if (aimed) {
+    if (collision.illuminated) {
       const flare = ctx.createRadialGradient(collector.x, collector.y, 1, collector.x, collector.y, 36);
       flare.addColorStop(0, "rgba(255,242,183,.55)");
       flare.addColorStop(1, "rgba(255,242,183,0)");
       ctx.fillStyle = flare;
       ctx.fillRect(collector.x - 40, collector.y - 40, 80, 80);
     }
+  }
+
+  function drawObstacle(obstacle, hit) {
+    const { x, y } = obstacle;
+    ctx.fillStyle = "rgba(36,65,58,.16)";
+    ctx.beginPath();
+    ctx.ellipse(x + 2, y + 9, 23, 7, -.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#818c78";
+    smoothShape([
+      [x - 22, y + 5], [x - 19, y - 5], [x - 10, y - 13],
+      [x + 1, y - 12], [x + 12, y - 8], [x + 20, y + 1],
+      [x + 16, y + 9], [x + 4, y + 13], [x - 13, y + 11]
+    ]);
+    ctx.fill();
+    ctx.strokeStyle = hit ? "rgba(255,218,146,.92)" : "rgba(65,91,76,.45)";
+    ctx.lineWidth = hit ? 2 : 1.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(233,225,189,.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 11, y - 4);
+    ctx.quadraticCurveTo(x - 4, y - 11, x + 5, y - 7);
+    ctx.stroke();
   }
 
   function drawCollectorPath(points) {
@@ -686,10 +770,14 @@
     drawDetails();
     const collector = currentCollectorPosition();
     const beam = getBeam();
-    const aimed = isBeamTouchingCollector(collector, beam);
+    const collision = getBeamCollision(collector, beam);
     drawCollectorPath(currentLevelData().collectorPath);
-    drawBeam(beam, aimed, collector);
-    drawEnergyCollector(collector, aimed);
+    drawBeam(beam, collision, collector);
+    const hitObstacle = collision.incomingBlocker
+      ? collision.incomingBlocker.obstacle
+      : collision.reflectedBlocker ? collision.reflectedBlocker.obstacle : null;
+    BEAM_OBSTACLES.forEach(obstacle => drawObstacle(obstacle, hitObstacle === obstacle));
+    drawEnergyCollector(collector, collision.illuminated);
     mirrors.forEach(drawMirror);
   }
 
@@ -703,10 +791,10 @@
 
   function mirrorAtPoint(point) {
     let nearestIndex = -1;
-    let nearestDistance = 48;
+    let nearestDistance = MIRROR_INTERACTION_RADIUS;
     mirrors.forEach((mirror, index) => {
       const distance = Math.hypot(point.x - mirror.x, point.y - mirror.y);
-      if (distance < nearestDistance) {
+      if (distance <= MIRROR_INTERACTION_RADIUS && distance < nearestDistance) {
         nearestDistance = distance;
         nearestIndex = index;
       }
@@ -780,24 +868,27 @@
       updateSun();
       if (state.timer === 0) {
         finishGame(false);
-      } else if (isBeamTouchingCollector(currentCollectorPosition(), getBeam())) {
-        state.collectorStatus = "collecting";
-        state.pressure = Math.min(PRESSURE_TARGET, state.pressure + dt * state.sunlight);
-        if (state.pressure >= PRESSURE_TARGET) {
-          state.score++;
-          state.pressure = 0;
-          if (state.currentLevel === LEVELS.length) {
-            finishGame(true);
-          } else {
-            state.currentLevel++;
-            state.collectorStatus = "searching";
-            poolNameElement.textContent = currentLevelData().name;
-            hintElement.textContent = "Lovely — now find the next little glow";
-          }
-        }
       } else {
-        state.collectorStatus = "searching";
-        state.pressure = Math.max(0, state.pressure - dt * .34);
+        const collision = getBeamCollision(currentCollectorPosition(), getBeam());
+        if (collision.illuminated) {
+          state.collectorStatus = "collecting";
+          state.pressure = Math.min(PRESSURE_TARGET, state.pressure + dt * state.sunlight);
+          if (state.pressure >= PRESSURE_TARGET) {
+            state.score++;
+            state.pressure = 0;
+            if (state.currentLevel === LEVELS.length) {
+              finishGame(true);
+            } else {
+              state.currentLevel++;
+              state.collectorStatus = "searching";
+              poolNameElement.textContent = currentLevelData().name;
+              hintElement.textContent = "Lovely — now find the next little glow";
+            }
+          }
+        } else {
+          state.collectorStatus = collision.obstructed ? "blocked" : "searching";
+          state.pressure = Math.max(0, state.pressure - dt * .34);
+        }
       }
     }
     updateHud();
