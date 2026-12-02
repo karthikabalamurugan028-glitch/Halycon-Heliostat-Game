@@ -389,6 +389,7 @@ h1 { margin: 0; color: #294740; font-size: clamp(29px, 4vw, 39px); letter-spacin
 .collector-status { display: flex; align-items: center; gap: 7px; font-family: "DM Mono", Consolas, monospace; font-size: 9px !important; white-space: nowrap; }
 .collector-indicator { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #9aa698; }
 .collector-status[data-status="collecting"] .collector-indicator { background: #d89c49; box-shadow: 0 0 0 3px rgba(216, 156, 73, .16); animation: collector-pulse 1.4s ease-in-out infinite; }
+.collector-status[data-status="blocked"] .collector-indicator { background: #bd6d50; box-shadow: 0 0 0 3px rgba(189, 109, 80, .16); }
 .collector-status[data-status="complete"] .collector-indicator { background: #648e6c; box-shadow: 0 0 0 3px rgba(100, 142, 108, .14); }
 .collector-status[data-status="time-expired"] .collector-indicator { background: #bd6d50; box-shadow: 0 0 0 3px rgba(189, 109, 80, .14); }
 .progress-label { display: flex; justify-content: space-between; }
