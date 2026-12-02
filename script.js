@@ -44,7 +44,11 @@
     complete: "COMPLETE",
     "time-expired": "TIME EXPIRED"
   };
-  const mirror = { x: 565, y: 312, angle: -0.75 };
+  const mirrors = [
+    { x: 390, y: 312, angle: -0.75 },
+    { x: 565, y: 312, angle: -0.75 },
+    { x: 740, y: 312, angle: -0.75 }
+  ];
   const sun = { x: 120, y: 112 };
   const state = {
     currentLevel: 1,
@@ -56,6 +60,8 @@
     isPaused: false,
     collectorStatus: "idle",
     pointerDown: false,
+    pointerStart: null,
+    activeMirrorIndex: 1,
     lastTime: 0,
     time: 0,
     started: false,
@@ -79,6 +85,10 @@
 
   function currentPool() {
     return currentLevelData().pool;
+  }
+
+  function activeMirror() {
+    return mirrors[state.activeMirrorIndex];
   }
 
   function updateSun() {
@@ -397,12 +407,14 @@
   }
 
   function getBeam() {
+    const mirror = activeMirror();
     const incoming = Math.atan2(mirror.y - sun.y, mirror.x - sun.x);
     const outgoing = 2 * mirror.angle - incoming;
     return { x: Math.cos(outgoing), y: Math.sin(outgoing), angle: outgoing };
   }
 
   function isAimingAt(pool, beam) {
+    const mirror = activeMirror();
     const dx = pool.x - mirror.x;
     const dy = pool.y - mirror.y;
     const distance = dx * beam.x + dy * beam.y;
@@ -412,6 +424,7 @@
   }
 
   function drawBeam(beam, aimed) {
+    const mirror = activeMirror();
     const endX = mirror.x + beam.x * 720;
     const endY = mirror.y + beam.y * 720;
     const spread = aimed ? 17 : 10;
@@ -451,7 +464,16 @@
     }
   }
 
-  function drawMirror() {
+  function drawMirror(mirror, index) {
+    const selected = index === state.activeMirrorIndex;
+    if (selected) {
+      ctx.strokeStyle = "rgba(255,230,173,.76)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(mirror.x, mirror.y, 47, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.save();
     ctx.translate(mirror.x, mirror.y);
     ctx.rotate(mirror.angle);
@@ -485,14 +507,23 @@
     ctx.ellipse(mirror.x + 2, mirror.y + 68, 17, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#f4d38b";
+    ctx.fillStyle = selected ? "#f4d38b" : "#b9b99a";
     ctx.beginPath();
-    ctx.arc(mirror.x, mirror.y, 4, 0, Math.PI * 2);
+    ctx.arc(mirror.x, mirror.y, selected ? 4 : 3, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "rgba(250,248,224,.78)";
+
+    ctx.save();
+    ctx.fillStyle = selected ? "#f4d38b" : "rgba(248,246,225,.88)";
     ctx.beginPath();
-    ctx.arc(sun.x, sun.y, 3, 0, Math.PI * 2);
+    ctx.arc(mirror.x, mirror.y - 42, 10, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = "#365a50";
+    ctx.font = '10px "DM Mono", Consolas, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.beginPath();
+    ctx.fillText(String(index + 1), mirror.x, mirror.y - 42);
+    ctx.restore();
   }
 
   function drawDetails() {
@@ -528,18 +559,48 @@
     const beam = getBeam();
     const aimed = isAimingAt(currentPool(), beam);
     drawBeam(beam, aimed);
-    drawMirror();
+    mirrors.forEach(drawMirror);
   }
 
-  function setAngleFromPointer(event) {
+  function canvasPointFromEvent(event) {
     const rect = canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) * W / rect.width;
-    const y = (event.clientY - rect.top) * H / rect.height;
-    const angle = Math.atan2(y - mirror.y, x - mirror.x);
+    return {
+      x: (event.clientX - rect.left) * W / rect.width,
+      y: (event.clientY - rect.top) * H / rect.height
+    };
+  }
+
+  function mirrorAtPoint(point) {
+    let nearestIndex = -1;
+    let nearestDistance = 48;
+    mirrors.forEach((mirror, index) => {
+      const distance = Math.hypot(point.x - mirror.x, point.y - mirror.y);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+      }
+    });
+    return nearestIndex;
+  }
+
+  function setAngleFromPoint(point) {
+    const mirror = activeMirror();
+    const angle = Math.atan2(point.y - mirror.y, point.x - mirror.x);
     mirror.angle = Math.max(-2.7, Math.min(2.6, angle));
   }
 
+  function setAngleFromPointer(event) {
+    setAngleFromPoint(canvasPointFromEvent(event));
+  }
+
+  function selectMirror(index) {
+    state.activeMirrorIndex = index;
+    hintElement.textContent = `Mirror ${index + 1} selected · click or drag to aim`;
+    draw();
+  }
+
   function changeAngle(amount) {
+    const mirror = activeMirror();
     mirror.angle = Math.max(-2.7, Math.min(2.6, mirror.angle + amount));
   }
 
@@ -624,11 +685,14 @@
     state.gameOver = false;
     state.isPaused = false;
     state.collectorStatus = "searching";
-    mirror.angle = -0.75;
+    mirrors.forEach(mirror => { mirror.angle = -0.75; });
+    state.activeMirrorIndex = 1;
+    state.pointerDown = false;
+    state.pointerStart = null;
     updateSun();
     setCompletionContent(true);
     completion.hidden = true;
-    hintElement.textContent = "Drag the mirror, or use ← → to turn it";
+    hintElement.textContent = "Click or drag a mirror · 1–3 select";
     poolNameElement.textContent = currentLevelData().name;
     updateHud();
     canvas.focus();
@@ -677,16 +741,46 @@
   canvas.addEventListener("pointerdown", event => {
     state.pointerDown = true;
     canvas.setPointerCapture(event.pointerId);
-    setAngleFromPointer(event);
+    const point = canvasPointFromEvent(event);
+    const mirrorIndex = mirrorAtPoint(point);
+    state.pointerStart = {
+      x: event.clientX,
+      y: event.clientY,
+      onMirror: mirrorIndex !== -1,
+      dragging: false
+    };
+    if (mirrorIndex !== -1) selectMirror(mirrorIndex);
+    else setAngleFromPoint(point);
     canvas.focus();
   });
   canvas.addEventListener("pointermove", event => {
-    if (state.pointerDown) setAngleFromPointer(event);
+    if (!state.pointerDown) return;
+    if (state.pointerStart.onMirror && !state.pointerStart.dragging) {
+      const dx = event.clientX - state.pointerStart.x;
+      const dy = event.clientY - state.pointerStart.y;
+      if (Math.hypot(dx, dy) < 4) return;
+      state.pointerStart.dragging = true;
+    }
+    setAngleFromPointer(event);
   });
-  canvas.addEventListener("pointerup", () => { state.pointerDown = false; });
-  canvas.addEventListener("pointercancel", () => { state.pointerDown = false; });
+  canvas.addEventListener("pointerup", () => {
+    if (state.pointerStart && state.pointerStart.onMirror && !state.pointerStart.dragging) {
+      changeAngle(Math.PI / 12);
+      draw();
+    }
+    state.pointerDown = false;
+    state.pointerStart = null;
+  });
+  canvas.addEventListener("pointercancel", () => {
+    state.pointerDown = false;
+    state.pointerStart = null;
+  });
   canvas.addEventListener("keydown", event => {
-    if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
+    const mirrorNumber = Number(event.key);
+    if (Number.isInteger(mirrorNumber) && mirrorNumber >= 1 && mirrorNumber <= mirrors.length) {
+      event.preventDefault();
+      selectMirror(mirrorNumber - 1);
+    } else if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
       event.preventDefault();
       changeAngle(-.06);
     } else if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") {

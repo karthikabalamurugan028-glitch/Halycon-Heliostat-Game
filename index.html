@@ -51,10 +51,11 @@
       <span class="dialog-mark" aria-hidden="true">✳</span>
       <p class="title-eyebrow">A MOMENT OF GUIDANCE</p>
       <h2 id="instructions-title">Let the light find its way.</h2>
-      <p>Turn the heliostat mirror to catch the sun and guide its beam into each glowing tidepool. Warm all five pools to bring the cove to life.</p>
+      <p>Select one of three heliostat mirrors, then guide the sunlight into each glowing tidepool. Warm all five pools to bring the cove to life.</p>
       <div class="instruction-controls">
-        <span><kbd>←</kbd> <kbd>→</kbd> Turn the mirror</span>
-        <span><span class="drag-icon" aria-hidden="true">↔</span> Drag the mirror to aim</span>
+        <span><kbd>1</kbd>–<kbd>3</kbd> Select a mirror</span>
+        <span><kbd>←</kbd> <kbd>→</kbd> Rotate the selected mirror</span>
+        <span><span class="drag-icon" aria-hidden="true">↔</span> Click a mirror to turn it; drag to aim</span>
       </div>
       <button class="dialog-play" id="instructions-play" type="button">Got it, let's play <span aria-hidden="true">↗</span></button>
     </dialog>
@@ -106,8 +107,8 @@
           </strong>
         </div>
       </div>
-      <canvas id="game" width="1200" height="675" aria-label="A coastal tidepool. Rotate the heliostat to direct sunlight onto the glowing tidepool." tabindex="0"></canvas>
-      <div class="canvas-caption"><span class="caption-mark">✦</span><span id="hint">Drag the mirror, or use ← → to turn it</span><span class="caption-sep">·</span><span>Find the glow</span></div>
+      <canvas id="game" width="1200" height="675" aria-label="A coastal tidepool with three selectable mirrors. Rotate a mirror to direct sunlight onto the glowing tidepool." tabindex="0"></canvas>
+      <div class="canvas-caption"><span class="caption-mark">✦</span><span id="hint">Click or drag a mirror · 1–3 select</span><span class="caption-sep">·</span><span>Find the glow</span></div>
       <div class="scene-vignette" aria-hidden="true"></div>
       <div class="completion" id="completion" aria-live="polite" hidden>
         <div class="completion-card">
@@ -121,8 +122,8 @@
     </section>
 
     <footer class="footer">
-      <div class="legend"><span class="legend-sun">☼</span> <span>Turn the mirror to catch the sun</span></div>
-      <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>or drag to aim</span></div>
+      <div class="legend"><span class="legend-sun">☼</span> <span>Turn a mirror to catch the sun</span></div>
+      <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>rotate · <kbd>1</kbd>–<kbd>3</kbd> select</span></div>
       <button id="reset" type="button" class="reset-button">RESET DAY <span aria-hidden="true">↻</span></button>
     </footer>
   </main>
