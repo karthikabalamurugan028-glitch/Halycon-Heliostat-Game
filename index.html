@@ -82,17 +82,28 @@
 
     <section class="scene-wrap" aria-label="Tidepool light puzzle">
       <div class="game-hud">
-        <div class="hud-card">
-          <span class="hud-label">TIDEPOOL</span>
-          <strong id="pool-name">Anemone Cove</strong>
+        <div class="hud-card level-card">
+          <span class="hud-label">LEVEL</span>
+          <strong><span id="current-level">01</span><small class="level-name" id="pool-name">Anemone Cove</small></strong>
         </div>
         <div class="hud-card progress-card">
-          <div class="progress-label"><span>WARM THE POOL</span><strong id="progress-value">0%</strong></div>
-          <div class="progress-track"><span id="progress-fill"></span></div>
+          <div class="progress-label"><span>PRESSURE</span><strong id="progress-value">0%</strong></div>
+          <div class="progress-track" id="pressure-gauge" role="meter" aria-label="Pressure" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div>
         </div>
         <div class="hud-card round-card">
-          <span class="hud-label">LIGHTS FOUND</span>
+          <span class="hud-label">SCORE</span>
           <strong><span id="score">0</span><small id="score-total"> / 5</small></strong>
+        </div>
+        <div class="hud-card timer-card">
+          <span class="hud-label">TIME LEFT</span>
+          <strong id="timer" aria-label="Time remaining">02:00</strong>
+        </div>
+        <div class="hud-card collector-card">
+          <span class="hud-label">COLLECTOR</span>
+          <strong class="collector-status" id="collector-status" data-status="idle">
+            <span class="collector-indicator" aria-hidden="true"></span>
+            <span id="collector-status-label">STANDBY</span>
+          </strong>
         </div>
       </div>
       <canvas id="game" width="1200" height="675" aria-label="A coastal tidepool. Rotate the heliostat to direct sunlight onto the glowing tidepool." tabindex="0"></canvas>
@@ -101,10 +112,10 @@
       <div class="completion" id="completion" aria-live="polite" hidden>
         <div class="completion-card">
           <span class="completion-icon">✳</span>
-          <p class="eyebrow">THE COVE IS GLOWING</p>
-          <h2>Beautifully done.</h2>
-          <p>You brought a little warmth to every pool.</p>
-          <button id="play-again" type="button">Wander again <span aria-hidden="true">↗</span></button>
+          <p class="eyebrow" id="completion-eyebrow">THE COVE IS GLOWING</p>
+          <h2 id="completion-title">Beautifully done.</h2>
+          <p id="completion-message">You brought a little warmth to every pool.</p>
+          <button id="play-again" type="button"><span id="play-again-label">Wander again</span><span aria-hidden="true">↗</span></button>
         </div>
       </div>
     </section>

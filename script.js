@@ -7,9 +7,18 @@
   const progressValue = document.getElementById("progress-value");
   const scoreElement = document.getElementById("score");
   const scoreTotalElement = document.getElementById("score-total");
+  const currentLevelElement = document.getElementById("current-level");
   const poolNameElement = document.getElementById("pool-name");
+  const timerElement = document.getElementById("timer");
+  const timerCard = document.querySelector(".timer-card");
+  const pressureGauge = document.getElementById("pressure-gauge");
+  const collectorStatusElement = document.getElementById("collector-status");
+  const collectorStatusLabel = document.getElementById("collector-status-label");
   const hintElement = document.getElementById("hint");
   const completion = document.getElementById("completion");
+  const completionEyebrow = document.getElementById("completion-eyebrow");
+  const completionTitle = document.getElementById("completion-title");
+  const completionMessage = document.getElementById("completion-message");
   const soundButton = document.getElementById("sound-button");
   const titleScreen = document.getElementById("title-screen");
   const gameShell = document.getElementById("game-shell");
@@ -25,12 +34,20 @@
     { name: "Starfish Hollow", pool: { x: 815, y: 408, radius: 28, color: "#f0a36f" } }
   ];
   const PRESSURE_TARGET = 1.8;
+  const GAME_DURATION = 120;
+  const COLLECTOR_LABELS = {
+    idle: "STANDBY",
+    searching: "SEARCHING",
+    collecting: "ILLUMINATING",
+    complete: "COMPLETE",
+    "time-expired": "TIME EXPIRED"
+  };
   const mirror = { x: 565, y: 312, angle: -0.75 };
   const sun = { x: 120, y: 112 };
   const state = {
     currentLevel: 1,
     score: 0,
-    timer: 0,
+    timer: GAME_DURATION,
     pressure: 0,
     sunlight: 1,
     gameOver: false,
@@ -519,9 +536,34 @@
     const percent = Math.min(100, Math.floor(state.pressure / PRESSURE_TARGET * 100));
     progressFill.style.width = `${percent}%`;
     progressValue.textContent = `${percent}%`;
+    pressureGauge.setAttribute("aria-valuenow", String(percent));
     scoreElement.textContent = String(state.score);
     scoreTotalElement.textContent = ` / ${LEVELS.length}`;
+    currentLevelElement.textContent = String(state.currentLevel).padStart(2, "0");
     if (!state.gameOver) poolNameElement.textContent = currentLevelData().name;
+    const remaining = Math.max(0, Math.ceil(state.timer));
+    const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
+    const seconds = String(remaining % 60).padStart(2, "0");
+    timerElement.textContent = `${minutes}:${seconds}`;
+    timerCard.dataset.urgent = String(remaining <= 15);
+    collectorStatusElement.dataset.status = state.collectorStatus;
+    collectorStatusLabel.textContent = COLLECTOR_LABELS[state.collectorStatus];
+  }
+
+  function setCompletionContent(won) {
+    completionEyebrow.textContent = won ? "THE COVE IS GLOWING" : "THE SUN HAS SET";
+    completionTitle.textContent = won ? "Beautifully done." : "Time has drifted away.";
+    completionMessage.textContent = won
+      ? "You brought a little warmth to every pool."
+      : "The last light has faded. Take a breath and try again.";
+    document.getElementById("play-again-label").textContent = won ? "Wander again" : "Try again";
+  }
+
+  function finishGame(won) {
+    state.gameOver = true;
+    state.collectorStatus = won ? "complete" : "time-expired";
+    setCompletionContent(won);
+    completion.hidden = false;
   }
 
   function tick(timestamp) {
@@ -531,17 +573,17 @@
     state.time += dt;
     const beam = getBeam();
     if (state.started && !state.gameOver && !state.isPaused) {
-      state.timer += dt;
-      if (isAimingAt(currentPool(), beam)) {
+      state.timer = Math.max(0, state.timer - dt);
+      if (state.timer === 0) {
+        finishGame(false);
+      } else if (isAimingAt(currentPool(), beam)) {
         state.collectorStatus = "collecting";
         state.pressure = Math.min(PRESSURE_TARGET, state.pressure + dt * state.sunlight);
         if (state.pressure >= PRESSURE_TARGET) {
           state.score++;
           state.pressure = 0;
           if (state.currentLevel === LEVELS.length) {
-            state.gameOver = true;
-            state.collectorStatus = "complete";
-            completion.hidden = false;
+            finishGame(true);
           } else {
             state.currentLevel++;
             state.collectorStatus = "searching";
@@ -563,13 +605,14 @@
     state.started = true;
     state.currentLevel = 1;
     state.score = 0;
-    state.timer = 0;
+    state.timer = GAME_DURATION;
     state.pressure = 0;
     state.sunlight = 1;
     state.gameOver = false;
     state.isPaused = false;
     state.collectorStatus = "searching";
     mirror.angle = -0.75;
+    setCompletionContent(true);
     completion.hidden = true;
     hintElement.textContent = "Drag the mirror, or use ← → to turn it";
     poolNameElement.textContent = currentLevelData().name;
