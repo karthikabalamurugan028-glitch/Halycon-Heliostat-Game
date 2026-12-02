@@ -10,6 +10,10 @@
   const hintElement = document.getElementById("hint");
   const completion = document.getElementById("completion");
   const soundButton = document.getElementById("sound-button");
+  const titleScreen = document.getElementById("title-screen");
+  const gameShell = document.getElementById("game-shell");
+  const instructionsDialog = document.getElementById("instructions-dialog");
+  const exitMessage = document.getElementById("exit-message");
   const W = 1200;
   const H = 675;
   const pools = [
@@ -29,6 +33,7 @@
     lastTime: 0,
     time: 0,
     completed: false,
+    started: false,
     soundOn: false,
     audio: null
   };
@@ -514,7 +519,7 @@
     state.lastTime = timestamp;
     state.time += dt;
     const beam = getBeam();
-    if (!state.completed) {
+    if (state.started && !state.completed) {
       if (isAimingAt(currentPool(), beam)) {
         state.warmth = Math.min(1.8, state.warmth + dt);
         if (state.warmth >= 1.8) {
@@ -539,6 +544,7 @@
   }
 
   function resetGame() {
+    state.started = true;
     state.poolIndex = 0;
     state.warmth = 0;
     state.score = 0;
@@ -548,6 +554,15 @@
     hintElement.textContent = "Drag the mirror, or use ← → to turn it";
     poolNameElement.textContent = currentPool().name;
     updateHud();
+    canvas.focus();
+  }
+
+  function beginGame() {
+    state.started = true;
+    instructionsDialog.close();
+    titleScreen.hidden = true;
+    gameShell.hidden = false;
+    resize();
     canvas.focus();
   }
 
@@ -603,6 +618,14 @@
   document.getElementById("reset").addEventListener("click", resetGame);
   document.getElementById("play-again").addEventListener("click", resetGame);
   soundButton.addEventListener("click", toggleSound);
+  document.getElementById("start-game").addEventListener("click", beginGame);
+  document.getElementById("open-instructions").addEventListener("click", () => instructionsDialog.showModal());
+  document.getElementById("close-instructions").addEventListener("click", () => instructionsDialog.close());
+  document.getElementById("instructions-play").addEventListener("click", beginGame);
+  document.getElementById("exit-game").addEventListener("click", () => {
+    exitMessage.hidden = false;
+    window.close();
+  });
   window.addEventListener("resize", resize);
 
   resize();
