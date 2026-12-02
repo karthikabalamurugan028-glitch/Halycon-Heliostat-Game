@@ -27,14 +27,35 @@
   const W = 1200;
   const H = 675;
   const LEVELS = [
-    { name: "Anemone Cove", pool: { x: 875, y: 493, radius: 32, color: "#efb678" } },
-    { name: "Glasswater Pool", pool: { x: 992, y: 406, radius: 29, color: "#a9d8bd" } },
-    { name: "Little Kelp Garden", pool: { x: 738, y: 532, radius: 33, color: "#e7c982" } },
-    { name: "Seafoam Basin", pool: { x: 1050, y: 526, radius: 30, color: "#8fcaba" } },
-    { name: "Starfish Hollow", pool: { x: 815, y: 408, radius: 28, color: "#f0a36f" } }
+    {
+      name: "Anemone Cove",
+      pool: { x: 875, y: 493, radius: 32, color: "#efb678" },
+      collectorPath: [[842, 485], [862, 463], [890, 465], [909, 489], [896, 513], [870, 522], [846, 507]]
+    },
+    {
+      name: "Glasswater Pool",
+      pool: { x: 992, y: 406, radius: 29, color: "#a9d8bd" },
+      collectorPath: [[963, 401], [982, 382], [1007, 385], [1022, 405], [1009, 425], [985, 429], [966, 415]]
+    },
+    {
+      name: "Little Kelp Garden",
+      pool: { x: 738, y: 532, radius: 33, color: "#e7c982" },
+      collectorPath: [[704, 528], [725, 509], [751, 511], [771, 530], [759, 551], [737, 557], [713, 545]]
+    },
+    {
+      name: "Seafoam Basin",
+      pool: { x: 1050, y: 526, radius: 30, color: "#8fcaba" },
+      collectorPath: [[1017, 522], [1037, 502], [1062, 504], [1081, 523], [1070, 545], [1048, 552], [1026, 542]]
+    },
+    {
+      name: "Starfish Hollow",
+      pool: { x: 815, y: 408, radius: 28, color: "#f0a36f" },
+      collectorPath: [[787, 407], [803, 387], [827, 386], [843, 404], [833, 424], [812, 431], [791, 421]]
+    }
   ];
   const PRESSURE_TARGET = 1.8;
   const GAME_DURATION = 120;
+  const COLLECTOR_PATH_DURATION = 24;
   const SUN_SWEEP_DURATION = 600;
   const SUN_SHIMMER_DURATION = 12;
   const COLLECTOR_LABELS = {
@@ -83,8 +104,28 @@
     return LEVELS[state.currentLevel - 1];
   }
 
-  function currentPool() {
-    return currentLevelData().pool;
+  function getCollectorPosition(level, elapsed) {
+    const points = level.collectorPath;
+    const progress = (Math.max(0, elapsed) % COLLECTOR_PATH_DURATION) / COLLECTOR_PATH_DURATION * points.length;
+    const segment = Math.floor(progress);
+    const t = progress - segment;
+    const tSquared = t * t;
+    const tCubed = tSquared * t;
+    const p0 = points[(segment - 1 + points.length) % points.length];
+    const p1 = points[segment];
+    const p2 = points[(segment + 1) % points.length];
+    const p3 = points[(segment + 2) % points.length];
+    const interpolate = axis => .5 * (
+      2 * p1[axis] +
+      (-p0[axis] + p2[axis]) * t +
+      (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * tSquared +
+      (-p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis]) * tCubed
+    );
+    return { x: interpolate(0), y: interpolate(1), radius: 13 };
+  }
+
+  function currentCollectorPosition() {
+    return getCollectorPosition(currentLevelData(), GAME_DURATION - state.timer);
   }
 
   function activeMirror() {
@@ -421,14 +462,14 @@
     return { x, y };
   }
 
-  function isAimingAt(pool, beam) {
+  function isBeamTouchingCollector(collector, beam) {
     const mirror = activeMirror();
-    const dx = pool.x - mirror.x;
-    const dy = pool.y - mirror.y;
+    const dx = collector.x - mirror.x;
+    const dy = collector.y - mirror.y;
     const distance = dx * beam.x + dy * beam.y;
     if (distance < 0) return false;
     const cross = Math.abs(dx * beam.y - dy * beam.x);
-    return cross < pool.radius * .72 + 9 && distance < 680;
+    return cross < collector.radius + 8;
   }
 
   function rayToBoundary(origin, direction) {
@@ -465,7 +506,7 @@
     ctx.fill();
   }
 
-  function drawBeam(beam, aimed) {
+  function drawBeam(beam, aimed, collector) {
     const mirror = activeMirror();
     const origin = { x: mirror.x, y: mirror.y };
     const direction = { x: beam.x, y: beam.y };
@@ -497,13 +538,58 @@
     ctx.fillRect(mirror.x - 24, mirror.y - 24, 48, 48);
 
     if (aimed) {
-      const pool = currentPool();
-      const flare = ctx.createRadialGradient(pool.x, pool.y, 1, pool.x, pool.y, 36);
+      const flare = ctx.createRadialGradient(collector.x, collector.y, 1, collector.x, collector.y, 36);
       flare.addColorStop(0, "rgba(255,242,183,.55)");
       flare.addColorStop(1, "rgba(255,242,183,0)");
       ctx.fillStyle = flare;
-      ctx.fillRect(pool.x - 40, pool.y - 40, 80, 80);
+      ctx.fillRect(collector.x - 40, collector.y - 40, 80, 80);
     }
+  }
+
+  function drawCollectorPath(points) {
+    ctx.save();
+    ctx.setLineDash([3, 6]);
+    ctx.strokeStyle = "rgba(255,242,197,.48)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(255,242,197,.48)";
+    points.forEach(([x, y]) => {
+      ctx.beginPath();
+      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function drawEnergyCollector(collector, illuminated) {
+    const pulse = .5 + Math.sin(state.time * 2.6) * .5;
+    const glowRadius = illuminated ? 38 + pulse * 5 : 28;
+    const glowOpacity = illuminated ? .28 + pulse * .16 : .08 + pulse * .04;
+    const glow = ctx.createRadialGradient(collector.x, collector.y, 1, collector.x, collector.y, glowRadius);
+    glow.addColorStop(0, `rgba(255,226,151,${glowOpacity})`);
+    glow.addColorStop(1, "rgba(255,226,151,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(collector.x - glowRadius, collector.y - glowRadius, glowRadius * 2, glowRadius * 2);
+
+    ctx.strokeStyle = `rgba(255,242,193,${illuminated ? .92 : .58})`;
+    ctx.lineWidth = illuminated ? 2 : 1.25;
+    ctx.beginPath();
+    ctx.arc(collector.x, collector.y, collector.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const core = ctx.createRadialGradient(collector.x - 3, collector.y - 4, 1, collector.x, collector.y, 9);
+    core.addColorStop(0, illuminated ? "#fffbe2" : "#f7e5b6");
+    core.addColorStop(.55, illuminated ? "#ffd874" : "#dcb96f");
+    core.addColorStop(1, illuminated ? "#e59d46" : "#9c9979");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(collector.x, collector.y, 7, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function drawMirror(mirror, index) {
@@ -598,9 +684,12 @@
     drawSurfDetails();
     LEVELS.forEach(level => drawTidepool(level.pool));
     drawDetails();
+    const collector = currentCollectorPosition();
     const beam = getBeam();
-    const aimed = isAimingAt(currentPool(), beam);
-    drawBeam(beam, aimed);
+    const aimed = isBeamTouchingCollector(collector, beam);
+    drawCollectorPath(currentLevelData().collectorPath);
+    drawBeam(beam, aimed, collector);
+    drawEnergyCollector(collector, aimed);
     mirrors.forEach(drawMirror);
   }
 
@@ -686,13 +775,12 @@
     const dt = Math.min((timestamp - state.lastTime) / 1000, .05);
     state.lastTime = timestamp;
     state.time += dt;
-    const beam = getBeam();
     if (state.started && !state.gameOver && !state.isPaused) {
       state.timer = Math.max(0, state.timer - dt);
       updateSun();
       if (state.timer === 0) {
         finishGame(false);
-      } else if (isAimingAt(currentPool(), beam)) {
+      } else if (isBeamTouchingCollector(currentCollectorPosition(), getBeam())) {
         state.collectorStatus = "collecting";
         state.pressure = Math.min(PRESSURE_TARGET, state.pressure + dt * state.sunlight);
         if (state.pressure >= PRESSURE_TARGET) {
