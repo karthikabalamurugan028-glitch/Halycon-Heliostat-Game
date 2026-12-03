@@ -51,9 +51,10 @@
       <span class="dialog-mark" aria-hidden="true">✳</span>
       <p class="title-eyebrow">A MOMENT OF GUIDANCE</p>
       <h2 id="instructions-title">Let the light find its way.</h2>
-      <p>Guide sunlight onto each collector before the rising tide submerges it; reef rocks and kelp block beams. Collectors earn 10 points per second of illumination. Each objective adds 100 points and its level adds 200. Clear in under 15 seconds for up to 150 efficiency points, and finish all five levels for 300 more.</p>
+      <p>First level: use the single mirror. Click to turn it, press <kbd>←</kbd>/<kbd>→</kbd> for small rotations, or drag to aim sunlight at the moving collector. More mirrors unlock later. Reef rocks, kelp, and rising tidewater add challenges.</p>
+      <p>Collectors earn 10 points per second of illumination. Each objective adds 100 points and its level adds 200. Clear in under 15 seconds for up to 150 efficiency points, and finish all five levels for 300 more.</p>
       <div class="instruction-controls">
-        <span><kbd>1</kbd>–<kbd>3</kbd> Select a mirror</span>
+        <span><kbd>1</kbd>–<kbd>3</kbd> Select unlocked mirrors</span>
         <span><kbd>←</kbd> <kbd>→</kbd> Rotate the selected mirror</span>
         <span><span class="drag-icon" aria-hidden="true">↔</span> Click a mirror to turn it; drag to aim</span>
       </div>
@@ -95,7 +96,7 @@
         </div>
         <div class="pressure-legend" aria-hidden="true"><span>SAFE</span><span>WARNING</span><span>CRITICAL</span></div>
       </div>
-      <p class="intro-copy">Guide sunlight onto each collector<br class="desktop-break"> before the rising tide submerges it.</p>
+      <p class="intro-copy" id="level-guidance">One mirror only. Rotate with ← → or click, then drag to aim at the moving collector.</p>
     </section>
 
     <section class="scene-wrap" aria-label="Tidepool light puzzle">
@@ -124,8 +125,8 @@
           </strong>
         </div>
       </div>
-      <canvas id="game" width="1200" height="675" aria-label="A coastal tidepool with mirrors, moving collectors, reef rocks, kelp, and rising tidewater. Direct sunlight around obstacles and onto each collector before it submerges." tabindex="0"></canvas>
-      <div class="canvas-caption"><span class="caption-mark">✦</span><span id="hint" aria-live="polite" aria-atomic="true">Click or drag a mirror · 1–3 select</span><span class="caption-sep">·</span><span>Find the glow</span></div>
+      <canvas id="game" width="1200" height="675" aria-label="First level: one mirror and one moving collector. Rotate mirror 1 to direct sunlight onto the collector." tabindex="0"></canvas>
+      <div class="canvas-caption"><span class="caption-mark">✦</span><span id="hint" aria-live="polite" aria-atomic="true">Mirror 1 · ← → rotate · drag to aim at the collector</span><span class="caption-sep">·</span><span>Find the glow</span></div>
       <div class="scene-vignette" aria-hidden="true"></div>
       <div class="completion" id="completion" aria-live="polite" hidden>
         <div class="completion-card">
@@ -140,7 +141,7 @@
 
     <footer class="footer">
       <div class="legend"><span class="legend-sun">☼</span> <span>Turn a mirror to catch the sun</span></div>
-      <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>rotate · <kbd>1</kbd>–<kbd>3</kbd> select</span></div>
+      <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>rotate · <kbd>1</kbd><span id="extra-mirror-keys" hidden>–<kbd>3</kbd></span> select</span></div>
       <button id="reset" type="button" class="reset-button">RESET DAY <span aria-hidden="true">↻</span></button>
     </footer>
   </main>

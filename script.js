@@ -8,6 +8,8 @@
   const scoreElement = document.getElementById("score");
   const currentLevelElement = document.getElementById("current-level");
   const poolNameElement = document.getElementById("pool-name");
+  const levelGuidanceElement = document.getElementById("level-guidance");
+  const extraMirrorKeys = document.getElementById("extra-mirror-keys");
   const timerElement = document.getElementById("timer");
   const timerCard = document.querySelector(".timer-card");
   const energyGauge = document.getElementById("energy-gauge");
@@ -136,6 +138,27 @@
 
   function currentLevelData() {
     return LEVELS[state.currentLevel - 1];
+  }
+
+  function availableMirrorIndices() {
+    return state.currentLevel === 1 ? [1] : mirrors.map((_, index) => index);
+  }
+
+  function updateLevelGuidance() {
+    const isTutorial = state.currentLevel === 1;
+    extraMirrorKeys.hidden = isTutorial;
+    levelGuidanceElement.textContent = isTutorial
+      ? "One mirror only. Rotate with ← → or click, then drag to aim at the moving collector."
+      : "All three mirrors are unlocked. Rotate or drag them to guide sunlight around the reef.";
+    canvas.setAttribute(
+      "aria-label",
+      isTutorial
+        ? "First level: one mirror and one moving collector. Rotate mirror 1 to direct sunlight onto the collector."
+        : "Coastal tidepool puzzle with three selectable mirrors, moving collectors, reef rocks, kelp, and rising tidewater."
+    );
+    hintElement.textContent = isTutorial
+      ? "Mirror 1 · ← → rotate · drag to aim at the collector"
+      : "Click or drag a mirror · 1–3 select";
   }
 
   function getCollectorPosition(level, elapsed) {
@@ -881,7 +904,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.beginPath();
-    ctx.fillText(String(index + 1), mirror.x, mirror.y - 42);
+    ctx.fillText(String(availableMirrorIndices().indexOf(index) + 1), mirror.x, mirror.y - 42);
     ctx.restore();
   }
 
@@ -926,7 +949,7 @@
       : collision.reflectedBlocker ? collision.reflectedBlocker.obstacle : null;
     BEAM_OBSTACLES.forEach(obstacle => drawObstacle(obstacle, hitObstacle === obstacle));
     drawEnergyCollector(collector, collision.illuminated, collision.submerged);
-    mirrors.forEach(drawMirror);
+    availableMirrorIndices().forEach(index => drawMirror(mirrors[index], index));
   }
 
   function canvasPointFromEvent(event) {
@@ -940,7 +963,8 @@
   function mirrorAtPoint(point) {
     let nearestIndex = -1;
     let nearestDistance = MIRROR_INTERACTION_RADIUS;
-    mirrors.forEach((mirror, index) => {
+    availableMirrorIndices().forEach(index => {
+      const mirror = mirrors[index];
       const distance = Math.hypot(point.x - mirror.x, point.y - mirror.y);
       if (distance <= MIRROR_INTERACTION_RADIUS && distance < nearestDistance) {
         nearestDistance = distance;
@@ -962,7 +986,10 @@
 
   function selectMirror(index) {
     state.activeMirrorIndex = index;
-    hintElement.textContent = `Mirror ${index + 1} selected · click or drag to aim`;
+    const mirrorNumber = availableMirrorIndices().indexOf(index) + 1;
+    hintElement.textContent = state.currentLevel === 1
+      ? "Mirror 1 selected · rotate with ← → · drag to aim at the collector"
+      : `Mirror ${mirrorNumber} selected · click or drag to aim`;
     draw();
   }
 
@@ -1075,7 +1102,8 @@
               state.objectiveStartedAt = GAME_DURATION - state.timer;
               state.collectorStatus = "searching";
               poolNameElement.textContent = currentLevelData().name;
-              hintElement.textContent = `${scoreFeedback.join(" · ")} · Find the next glow`;
+              updateLevelGuidance();
+              hintElement.textContent = `${scoreFeedback.join(" · ")} · Mirrors 1–3 unlocked`;
             }
           }
         } else {
@@ -1113,7 +1141,7 @@
     updateTide();
     setCompletionContent(true);
     completion.hidden = true;
-    hintElement.textContent = "Click or drag a mirror · 1–3 select";
+    updateLevelGuidance();
     poolNameElement.textContent = currentLevelData().name;
     updateHud();
     canvas.focus();
@@ -1122,6 +1150,7 @@
   function beginGame() {
     state.started = true;
     state.collectorStatus = "searching";
+    updateLevelGuidance();
     updateSun();
     updateTide();
     instructionsDialog.close();
@@ -1200,8 +1229,11 @@
   canvas.addEventListener("keydown", event => {
     const mirrorNumber = Number(event.key);
     if (Number.isInteger(mirrorNumber) && mirrorNumber >= 1 && mirrorNumber <= mirrors.length) {
-      event.preventDefault();
-      selectMirror(mirrorNumber - 1);
+      const mirrorIndex = availableMirrorIndices()[mirrorNumber - 1];
+      if (mirrorIndex !== undefined) {
+        event.preventDefault();
+        selectMirror(mirrorIndex);
+      }
     } else if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
       event.preventDefault();
       changeAngle(-.06);
