@@ -20,6 +20,7 @@
   const tideNote = document.getElementById("tide-note");
   const tideStatusElement = document.getElementById("tide-status");
   const tideReadout = document.getElementById("tide-readout");
+  const sunAngleReadout = document.getElementById("sun-angle-readout");
   const collectorStatusElement = document.getElementById("collector-status");
   const collectorStatusLabel = document.getElementById("collector-status-label");
   const hintElement = document.getElementById("hint");
@@ -37,41 +38,55 @@
   const BEAM_COLLISION_PADDING = 8;
   const MIRROR_INTERACTION_RADIUS = 48;
   const BEAM_OBSTACLES = [
-    { x: 650, y: 435, radius: 19, type: "rock" },
-    { x: 476, y: 444, radius: 17, type: "rock" },
-    { x: 744, y: 466, radius: 13, type: "kelp" },
-    { x: 938, y: 472, radius: 18, type: "rock" }
+    { x: 650, y: 435, radius: 19, type: "rock", motion: { x: 24, y: 12, duration: 7, phase: 0 } },
+    { x: 476, y: 444, radius: 17, type: "rock", motion: { x: 0, y: 18, duration: 6, phase: 1 } },
+    { x: 744, y: 466, radius: 13, type: "kelp", motion: { x: 17, y: 0, duration: 5, phase: 2 } },
+    { x: 938, y: 472, radius: 18, type: "rock", motion: { x: 22, y: 12, duration: 8, phase: 3 } }
   ];
   const LEVELS = [
     {
       name: "Anemone Cove",
       collectorPathDuration: 24,
       pool: { x: 875, y: 493, radius: 32, color: "#efb678" },
-      collectorPath: [[842, 485], [862, 463], [890, 465], [909, 489], [896, 513], [870, 522], [846, 507]]
+      collectorPaths: [
+        [[842, 485], [862, 463], [890, 465], [909, 489], [896, 513], [870, 522], [846, 507]]
+      ]
     },
     {
       name: "Glasswater Pool",
       collectorPathDuration: 20,
       pool: { x: 992, y: 406, radius: 29, color: "#a9d8bd" },
-      collectorPath: [[963, 401], [982, 382], [1007, 385], [1022, 405], [1009, 425], [985, 429], [966, 415]]
+      collectorPaths: [
+        [[963, 401], [982, 382], [1007, 385], [1022, 405], [1009, 425], [985, 429], [966, 415]],
+        [[963, 401], [970, 378], [991, 367], [1016, 374], [1034, 394], [1034, 416], [1015, 435], [991, 440], [972, 428]]
+      ]
     },
     {
       name: "Little Kelp Garden",
       collectorPathDuration: 18,
       pool: { x: 738, y: 532, radius: 33, color: "#e7c982" },
-      collectorPath: [[704, 528], [725, 509], [751, 511], [771, 530], [759, 551], [737, 557], [713, 545]]
+      collectorPaths: [
+        [[704, 528], [725, 509], [751, 511], [771, 530], [759, 551], [737, 557], [713, 545]],
+        [[704, 528], [710, 504], [729, 487], [754, 488], [775, 506], [783, 530], [772, 553], [750, 567], [725, 567], [709, 551]]
+      ]
     },
     {
       name: "Seafoam Basin",
       collectorPathDuration: 16,
       pool: { x: 1050, y: 526, radius: 30, color: "#8fcaba" },
-      collectorPath: [[1017, 522], [1037, 502], [1062, 504], [1081, 523], [1070, 545], [1048, 552], [1026, 542]]
+      collectorPaths: [
+        [[1017, 522], [1037, 502], [1062, 504], [1081, 523], [1070, 545], [1048, 552], [1026, 542]],
+        [[1017, 522], [1024, 499], [1043, 483], [1067, 486], [1088, 503], [1096, 525], [1084, 548], [1063, 564], [1040, 563], [1024, 546]]
+      ]
     },
     {
       name: "Starfish Hollow",
       collectorPathDuration: 14,
       pool: { x: 815, y: 408, radius: 28, color: "#f0a36f" },
-      collectorPath: [[787, 407], [803, 387], [827, 386], [843, 404], [833, 424], [812, 431], [791, 421]]
+      collectorPaths: [
+        [[787, 407], [803, 387], [827, 386], [843, 404], [833, 424], [812, 431], [791, 421]],
+        [[787, 407], [796, 386], [813, 374], [835, 380], [850, 397], [852, 418], [839, 436], [819, 442], [800, 430]]
+      ]
     }
   ];
   const ENERGY_CAPACITY = 1.8;
@@ -90,7 +105,7 @@
   const TIDE_CYCLE_DURATION = 80;
   const TIDE_LOW_SURFACE_Y = 570;
   const TIDE_HIGH_SURFACE_Y = 380;
-  const SUN_SWEEP_DURATION = 600;
+  const SUN_SWEEP_DURATION = 100;
   const SUN_SHIMMER_DURATION = 12;
   const COLLECTOR_LABELS = {
     idle: "STANDBY",
@@ -153,21 +168,26 @@
     extraMirrorKeys.hidden = isTutorial;
     levelGuidanceElement.textContent = isTutorial
       ? "One mirror only. Rotate with ← → or click, then drag to aim at the moving collector."
-      : "All three mirrors are unlocked. Collectors move faster now; rotate or drag to guide sunlight around the reef.";
+      : "Three mirrors are unlocked. The collector switches routes each lap as the sun angle and moving obstacles shift.";
     canvas.setAttribute(
       "aria-label",
       isTutorial
         ? "First level: one mirror and one moving collector. Rotate mirror 1 to direct sunlight onto the collector."
-        : "Coastal tidepool puzzle with three selectable mirrors, moving collectors, reef rocks, kelp, and rising tidewater."
+        : "Coastal tidepool puzzle with three mirrors, alternating collector paths, moving rocks and kelp, shifting sunlight, and rising tidewater."
     );
     hintElement.textContent = isTutorial
       ? "Mirror 1 · ← → rotate · drag to aim at the collector"
-      : "Click or drag a mirror · 1–3 select";
+      : "Watch the sun, moving obstacles, and collector route · 1–3 select";
+  }
+
+  function collectorPathIndex(level, elapsed) {
+    return Math.floor(Math.max(0, elapsed) / level.collectorPathDuration) % level.collectorPaths.length;
   }
 
   function getCollectorPosition(level, elapsed) {
-    const points = level.collectorPath;
-    const progress = (Math.max(0, elapsed) % level.collectorPathDuration) / level.collectorPathDuration * points.length;
+    const elapsedTime = Math.max(0, elapsed);
+    const points = level.collectorPaths[collectorPathIndex(level, elapsedTime)];
+    const progress = (elapsedTime % level.collectorPathDuration) / level.collectorPathDuration * points.length;
     const segment = Math.floor(progress);
     const t = progress - segment;
     const tSquared = t * t;
@@ -186,7 +206,16 @@
   }
 
   function currentCollectorPosition() {
-    return getCollectorPosition(currentLevelData(), GAME_DURATION - state.timer);
+    return getCollectorPosition(currentLevelData(), GAME_DURATION - state.timer - state.objectiveStartedAt);
+  }
+
+  function obstaclePosition(obstacle) {
+    const elapsed = GAME_DURATION - state.timer;
+    const phase = elapsed / obstacle.motion.duration * Math.PI * 2 + obstacle.motion.phase;
+    return {
+      x: obstacle.x + Math.sin(phase) * obstacle.motion.x,
+      y: obstacle.y + Math.cos(phase) * obstacle.motion.y
+    };
   }
 
   function updateTide() {
@@ -632,7 +661,8 @@
   function firstObstacleHit(start, end) {
     let nearestHit = null;
     BEAM_OBSTACLES.forEach(obstacle => {
-      const hit = firstCircleHitOnSegment(start, end, obstacle, BEAM_COLLISION_PADDING);
+      const position = obstaclePosition(obstacle);
+      const hit = firstCircleHitOnSegment(start, end, { ...position, radius: obstacle.radius }, BEAM_COLLISION_PADDING);
       if (hit && (!nearestHit || hit.distance < nearestHit.distance)) {
         nearestHit = { ...hit, obstacle };
       }
@@ -739,7 +769,7 @@
   }
 
   function drawObstacle(obstacle, hit) {
-    const { x, y } = obstacle;
+    const { x, y } = obstaclePosition(obstacle);
     const scale = obstacle.radius / 19;
     ctx.save();
     ctx.translate(x, y);
@@ -792,18 +822,18 @@
     ctx.restore();
   }
 
-  function drawCollectorPath(points) {
+  function drawCollectorPath(points, active) {
     ctx.save();
-    ctx.setLineDash([3, 6]);
-    ctx.strokeStyle = "rgba(255,242,197,.48)";
-    ctx.lineWidth = 1.4;
+    ctx.setLineDash(active ? [4, 5] : [2, 8]);
+    ctx.strokeStyle = active ? "rgba(255,242,197,.68)" : "rgba(255,242,197,.24)";
+    ctx.lineWidth = active ? 1.7 : 1.1;
     ctx.beginPath();
     ctx.moveTo(points[0][0], points[0][1]);
     for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
     ctx.closePath();
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(255,242,197,.48)";
+    ctx.fillStyle = active ? "rgba(255,242,197,.68)" : "rgba(255,242,197,.24)";
     points.forEach(([x, y]) => {
       ctx.beginPath();
       ctx.arc(x, y, 2, 0, Math.PI * 2);
@@ -946,7 +976,10 @@
     const collector = currentCollectorPosition();
     const beam = getBeam();
     const collision = getBeamCollision(collector, beam);
-    drawCollectorPath(currentLevelData().collectorPath);
+    const level = currentLevelData();
+    const elapsed = GAME_DURATION - state.timer - state.objectiveStartedAt;
+    const activePath = collectorPathIndex(level, elapsed);
+    level.collectorPaths.forEach((points, index) => drawCollectorPath(points, index === activePath));
     drawBeam(beam, collision, collector);
     const hitObstacle = collision.incomingBlocker
       ? collision.incomingBlocker.obstacle
@@ -1029,6 +1062,9 @@
     tideNote.dataset.tideState = tideState;
     tideStatusElement.textContent = tideLabels[tideState];
     tideReadout.textContent = `${tidePercent}%`;
+    const mirror = activeMirror();
+    const sunAngle = Math.round(Math.atan2(mirror.y - sun.y, mirror.x - sun.x) * 180 / Math.PI);
+    sunAngleReadout.textContent = `SUN ${sunAngle}°`;
     scoreElement.textContent = Math.floor(state.score).toLocaleString();
     currentLevelElement.textContent = String(state.currentLevel).padStart(2, "0");
     if (!state.gameOver) poolNameElement.textContent = currentLevelData().name;

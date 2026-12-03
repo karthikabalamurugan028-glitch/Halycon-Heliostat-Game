@@ -325,6 +325,7 @@ button { font: inherit; }
 .top-note[data-tide-state="ebbing"] .sun-dot { background: #6a9c9b; box-shadow: 0 0 0 3px #dcebe4; }
 .top-note[data-tide-state="high"] .sun-dot { background: #4b8990; box-shadow: 0 0 0 3px #d4e5e5; }
 .tide-readout { padding-left: 8px; border-left: 1px solid #d5dfd4; color: #57766e; font: 9px "DM Mono", Consolas, monospace; }
+.sun-angle-readout { padding-left: 8px; border-left: 1px solid #d5dfd4; color: #a17439; font: 9px "DM Mono", Consolas, monospace; }
 .sun-dot { width: 7px; height: 7px; border-radius: 50%; background: #e4a95c; box-shadow: 0 0 0 3px #f4e5cd; }
 .sound-button {
   gap: 8px;
