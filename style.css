@@ -360,7 +360,7 @@ button { font: inherit; }
 }
 .game-shell[hidden] { display: none; }
 
-.topbar, .brand, .top-note, .sound-button, .footer, .legend, .keyboard-hint {
+.topbar, .brand, .top-note, .sound-button, .audio-controls, .footer, .legend, .keyboard-hint {
   display: flex;
   align-items: center;
 }
@@ -396,8 +396,10 @@ button { font: inherit; }
   font-size: 9px;
   padding: 8px 0 8px 8px;
 }
+.audio-controls { gap: 10px; }
 .sound-button span:first-child { font-size: 14px; color: #a4b3a5; }
 .sound-button[aria-pressed="true"] span:first-child { color: #c78645; }
+.sound-button:focus-visible { outline: 2px solid #d49a58; outline-offset: 3px; }
 
 .intro {
   display: grid;
@@ -623,6 +625,9 @@ kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; bord
   .instructions-dialog { padding: 31px 24px 24px; }
   .instructions-dialog h2 { font-size: 26px; }
   .top-note { display: none; }
+  .audio-controls { gap: 5px; }
+  .sound-button { gap: 4px; padding-left: 4px; }
+  .audio-label { display: none; }
   .intro { grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .intro > * { grid-column: 1; }
   .intro > div { grid-row: 1; }

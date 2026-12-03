@@ -32,7 +32,8 @@
   const completionEyebrow = document.getElementById("completion-eyebrow");
   const completionTitle = document.getElementById("completion-title");
   const completionMessage = document.getElementById("completion-message");
-  const soundButton = document.getElementById("sound-button");
+  const musicButton = document.getElementById("music-button");
+  const effectsButton = document.getElementById("effects-button");
   const titleScreen = document.getElementById("title-screen");
   const gameShell = document.getElementById("game-shell");
   const levelSelect = document.getElementById("level-select");
@@ -222,7 +223,8 @@
     lastTime: 0,
     time: 0,
     started: false,
-    soundOn: false,
+    musicOn: true,
+    effectsOn: true,
     audio: null
   };
   let pixelRatio = 1;
@@ -286,6 +288,7 @@
   }
 
   function recordLevelCompletion(levelNumber) {
+    playSoundEffect("level");
     if (levelNumber > state.completedThrough) {
       state.completedThrough = levelNumber;
       if (state.selectedStartLevel === levelNumber && levelNumber < LEVELS.length) {
@@ -1281,6 +1284,7 @@
   function changeAngle(amount) {
     const mirror = activeMirror();
     mirror.angle = Math.max(-2.7, Math.min(2.6, mirror.angle + amount));
+    playSoundEffect("mirror");
   }
 
   function updateHud() {
@@ -1360,8 +1364,16 @@
     state.lastTime = timestamp;
     state.time += dt;
     if (state.started && !state.gameOver && !state.isPaused) {
+      const previousTimer = state.timer;
+      const previousLevelTimer = state.levelTimer;
       state.timer = Math.max(0, state.timer - dt);
       if (state.levelTimer !== null) state.levelTimer = Math.max(0, state.levelTimer - dt);
+      if (
+        (previousTimer > 15 && state.timer <= 15) ||
+        (previousLevelTimer !== null && previousLevelTimer > 15 && state.levelTimer <= 15)
+      ) {
+        playSoundEffect("warning");
+      }
       updateSun();
       updateTide();
       if (state.timer === 0 || state.levelTimer === 0) {
@@ -1378,10 +1390,13 @@
           };
         });
         const illuminatedCount = beamStates.filter(({ collision }) => collision.illuminated).length;
+        const previousLitCollectors = state.litCollectors;
         state.litCollectors = illuminatedCount;
+        if (illuminatedCount > previousLitCollectors) playSoundEffect("collector");
         const allIlluminated = illuminatedCount === targets.length;
         const obstructedCount = beamStates.filter(({ collision }) => collision.obstructed).length;
         const obstructed = obstructedCount > 0;
+        const previousPressure = state.pressure;
         if (level.pressureLimit && obstructed) {
           state.pressure = Math.min(100, state.pressure + dt * PRESSURE_BUILD_RATE * obstructedCount / targets.length);
         } else if (obstructed) {
@@ -1391,6 +1406,12 @@
             ? PRESSURE_CHARGE_RELIEF_RATE
             : PRESSURE_RELIEF_RATE;
           state.pressure = Math.max(0, state.pressure - dt * reliefRate);
+        }
+        if (previousPressure < PRESSURE_WARNING_THRESHOLD && state.pressure >= PRESSURE_WARNING_THRESHOLD) {
+          playSoundEffect("warning");
+        }
+        if (previousPressure < PRESSURE_CRITICAL_THRESHOLD && state.pressure >= PRESSURE_CRITICAL_THRESHOLD) {
+          playSoundEffect("critical");
         }
         const criticalPressure = level.pressureLimit && state.pressure >= PRESSURE_CRITICAL_THRESHOLD;
         const chargeMultiplier = criticalPressure
@@ -1510,33 +1531,141 @@
     updateLevelSelector();
   }
 
-  function toggleSound() {
-    if (!state.audio) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) {
-        hintElement.textContent = "Ambient sound is not available in this browser";
-        return;
+  function updateAudioControls() {
+    musicButton.setAttribute("aria-pressed", String(state.musicOn));
+    musicButton.setAttribute("aria-label", state.musicOn ? "Mute background music" : "Unmute background music");
+    musicButton.querySelector(".audio-label").textContent = state.musicOn ? "MUSIC ON" : "MUSIC OFF";
+    effectsButton.setAttribute("aria-pressed", String(state.effectsOn));
+    effectsButton.setAttribute("aria-label", state.effectsOn ? "Mute sound effects" : "Unmute sound effects");
+    effectsButton.querySelector(".audio-label").textContent = state.effectsOn ? "SFX ON" : "SFX OFF";
+  }
+
+  function ensureAudio() {
+    if (state.audio) {
+      if (state.audio.context.state === "suspended") {
+        state.audio.context.resume().catch(error => {
+          hintElement.textContent = "Audio playback could not be resumed in this browser.";
+          console.error("Could not resume the audio context.", error);
+        });
       }
-      state.audio = new AudioContext();
-      const oscillator = state.audio.createOscillator();
-      const gain = state.audio.createGain();
-      const filter = state.audio.createBiquadFilter();
-      oscillator.type = "sine";
-      oscillator.frequency.value = 196;
-      filter.type = "lowpass";
-      filter.frequency.value = 340;
-      gain.gain.value = 0;
-      oscillator.connect(filter);
-      filter.connect(gain);
-      gain.connect(state.audio.destination);
-      oscillator.start();
-      state.audio.gain = gain;
+      return true;
     }
-    if (state.audio.state === "suspended") state.audio.resume();
-    state.soundOn = !state.soundOn;
-    state.audio.gain.gain.setTargetAtTime(state.soundOn ? .012 : 0, state.audio.currentTime, .35);
-    soundButton.setAttribute("aria-pressed", String(state.soundOn));
-    soundButton.querySelector(".sound-label").textContent = state.soundOn ? "SOUND ON" : "SOUND OFF";
+
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) {
+      hintElement.textContent = "Audio is not available in this browser.";
+      musicButton.disabled = true;
+      effectsButton.disabled = true;
+      return false;
+    }
+
+    const context = new AudioContext();
+    const musicGain = context.createGain();
+    const effectsGain = context.createGain();
+    musicGain.gain.value = state.musicOn ? .32 : 0;
+    effectsGain.gain.value = state.effectsOn ? .55 : 0;
+    musicGain.connect(context.destination);
+    effectsGain.connect(context.destination);
+    state.audio = { context, musicGain, effectsGain, musicTimer: null, musicStep: 0 };
+    if (context.state === "suspended") {
+      context.resume().catch(error => {
+        hintElement.textContent = "Audio playback could not be resumed in this browser.";
+        console.error("Could not resume the audio context.", error);
+      });
+    }
+    if (state.musicOn) startMusicLoop();
+    return true;
+  }
+
+  function playTone(frequency, duration, channel, delay = 0, waveform = "sine", endFrequency = frequency, volume = .1) {
+    if (!state.audio || (channel === "music" ? !state.musicOn : !state.effectsOn)) return;
+    const context = state.audio.context;
+    const output = channel === "music" ? state.audio.musicGain : state.audio.effectsGain;
+    const start = context.currentTime + delay;
+    const end = start + duration;
+    const oscillator = context.createOscillator();
+    const envelope = context.createGain();
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    if (endFrequency !== frequency) {
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), end);
+    }
+    envelope.gain.setValueAtTime(.0001, start);
+    envelope.gain.exponentialRampToValueAtTime(volume, start + .025);
+    envelope.gain.exponentialRampToValueAtTime(.0001, end);
+    oscillator.connect(envelope);
+    envelope.connect(output);
+    oscillator.start(start);
+    oscillator.stop(end + .03);
+  }
+
+  function playMusicStep() {
+    if (!state.audio || !state.musicOn) return;
+    const progressions = [
+      { bass: 130.81, notes: [261.63, 329.63, 392, 329.63] },
+      { bass: 110, notes: [220, 261.63, 329.63, 261.63] },
+      { bass: 87.31, notes: [174.61, 220, 261.63, 220] },
+      { bass: 98, notes: [196, 246.94, 293.66, 246.94] }
+    ];
+    const step = state.audio.musicStep++;
+    const progression = progressions[Math.floor(step / 4) % progressions.length];
+    if (step % 4 === 0) playTone(progression.bass, 3.8, "music", 0, "sine", progression.bass, .055);
+    playTone(progression.notes[step % progression.notes.length], 1.05, "music", 0, "sine", undefined, .12);
+  }
+
+  function startMusicLoop() {
+    if (!state.audio || !state.musicOn || state.audio.musicTimer !== null) return;
+    playMusicStep();
+    state.audio.musicTimer = window.setInterval(playMusicStep, 1100);
+  }
+
+  function stopMusicLoop() {
+    if (!state.audio || state.audio.musicTimer === null) return;
+    window.clearInterval(state.audio.musicTimer);
+    state.audio.musicTimer = null;
+  }
+
+  function playSoundEffect(name) {
+    if (!state.effectsOn || !state.audio) return;
+    if (name === "click") {
+      playTone(620, .07, "effects", 0, "sine", 480, .055);
+    } else if (name === "mirror") {
+      playTone(380, .14, "effects", 0, "triangle", 640, .085);
+    } else if (name === "collector") {
+      playTone(660, .32, "effects", 0, "sine", 880, .1);
+      playTone(880, .4, "effects", .12, "sine", 1046.5, .075);
+    } else if (name === "level") {
+      [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) =>
+        playTone(frequency, .36, "effects", index * .11, "sine", frequency, .09)
+      );
+    } else if (name === "warning") {
+      playTone(510, .38, "effects", 0, "triangle", 390, .09);
+    } else if (name === "critical") {
+      playTone(330, .52, "effects", 0, "triangle", 220, .12);
+      playTone(220, .4, "effects", .2, "triangle", 165, .09);
+    }
+  }
+
+  function toggleMusic() {
+    const enabled = !state.musicOn;
+    if (enabled && !ensureAudio()) return;
+    state.musicOn = enabled;
+    if (state.audio) {
+      state.audio.musicGain.gain.setTargetAtTime(enabled ? .32 : 0, state.audio.context.currentTime, .18);
+      if (enabled) startMusicLoop();
+      else stopMusicLoop();
+    }
+    updateAudioControls();
+  }
+
+  function toggleEffects() {
+    const enabled = !state.effectsOn;
+    if (enabled && !ensureAudio()) return;
+    state.effectsOn = enabled;
+    if (state.audio) {
+      state.audio.effectsGain.gain.setTargetAtTime(enabled ? .55 : 0, state.audio.context.currentTime, .12);
+    }
+    updateAudioControls();
   }
 
   canvas.addEventListener("pointerdown", event => {
@@ -1568,6 +1697,8 @@
     if (state.pointerStart && state.pointerStart.onMirror && !state.pointerStart.dragging) {
       changeAngle(Math.PI / 12);
       draw();
+    } else if (state.pointerStart) {
+      playSoundEffect("mirror");
     }
     state.pointerDown = false;
     state.pointerStart = null;
@@ -1595,7 +1726,16 @@
   document.getElementById("reset").addEventListener("click", () => resetGame());
   document.getElementById("play-again").addEventListener("click", () => resetGame());
   document.getElementById("back-to-level-select").addEventListener("click", returnToLevelSelect);
-  soundButton.addEventListener("click", toggleSound);
+  musicButton.addEventListener("click", toggleMusic);
+  effectsButton.addEventListener("click", toggleEffects);
+  document.addEventListener("click", event => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest("button");
+    if (!button || button.disabled) return;
+    if (!state.audio && (state.musicOn || state.effectsOn)) ensureAudio();
+    playSoundEffect("click");
+  });
   document.getElementById("start-game").addEventListener("click", startSelectedGame);
   document.getElementById("open-instructions").addEventListener("click", () => instructionsDialog.showModal());
   document.getElementById("close-instructions").addEventListener("click", () => instructionsDialog.close());
@@ -1607,6 +1747,7 @@
   window.addEventListener("resize", resize);
 
   updateLevelSelector();
+  updateAudioControls();
   resize();
   requestAnimationFrame(tick);
 })();

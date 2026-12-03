@@ -79,9 +79,14 @@
         <span class="tide-readout" id="tide-readout">0%</span>
         <span class="sun-angle-readout" id="sun-angle-readout">SUN 24°</span>
       </div>
-      <button class="sound-button" id="sound-button" type="button" aria-pressed="false" aria-label="Toggle ambient sound">
-        <span aria-hidden="true">♫</span><span class="sound-label">SOUND OFF</span>
-      </button>
+      <div class="audio-controls" role="group" aria-label="Audio controls">
+        <button class="sound-button" id="music-button" type="button" aria-pressed="true" aria-label="Mute background music">
+          <span aria-hidden="true">♫</span><span class="audio-label">MUSIC ON</span>
+        </button>
+        <button class="sound-button" id="effects-button" type="button" aria-pressed="true" aria-label="Mute sound effects">
+          <span aria-hidden="true">✦</span><span class="audio-label">SFX ON</span>
+        </button>
+      </div>
     </header>
 
     <section class="intro" aria-labelledby="game-title">
