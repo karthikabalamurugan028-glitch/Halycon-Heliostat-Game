@@ -140,15 +140,30 @@
       <canvas id="game" width="1200" height="675" aria-label="First level: one mirror and one moving collector. Rotate mirror 1 to direct sunlight onto the collector." tabindex="0"></canvas>
       <div class="canvas-caption"><span class="caption-mark">✦</span><span id="hint" aria-live="polite" aria-atomic="true">Mirror 1 · ← → rotate · drag to aim at the collector</span><span class="caption-sep">·</span><span>Find the glow</span></div>
       <div class="scene-vignette" aria-hidden="true"></div>
-      <div class="completion" id="completion" aria-live="polite" hidden>
+      <dialog class="completion" id="completion" aria-labelledby="completion-title" aria-describedby="completion-message">
         <div class="completion-card">
-          <span class="completion-icon">✳</span>
+          <span class="completion-icon" id="completion-icon" aria-hidden="true">✦</span>
           <p class="eyebrow" id="completion-eyebrow">THE COVE IS GLOWING</p>
           <h2 id="completion-title">Beautifully done.</h2>
           <p id="completion-message">You brought a little warmth to every pool.</p>
-          <button id="play-again" type="button"><span id="play-again-label">Wander again</span><span aria-hidden="true">↗</span></button>
+          <div class="completion-stats">
+            <div class="completion-stat">
+              <span>FINAL SCORE</span>
+              <strong id="completion-score">0</strong>
+            </div>
+            <div class="completion-stat">
+              <span>LEVELS COMPLETED</span>
+              <strong id="completed-levels">0 / 6</strong>
+            </div>
+          </div>
+          <div class="completion-actions">
+            <button id="continue-level" class="primary" type="button">Continue <span aria-hidden="true">↗</span></button>
+            <button id="replay-level" class="secondary" type="button">Replay Level <span aria-hidden="true">↻</span></button>
+            <button id="replay-campaign" class="secondary" type="button">Replay Campaign <span aria-hidden="true">↻</span></button>
+            <button id="completion-main-menu" class="secondary" type="button">Main Menu <span aria-hidden="true">↖</span></button>
+          </div>
         </div>
-      </div>
+      </dialog>
     </section>
 
     <footer class="footer">

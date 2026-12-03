@@ -29,9 +29,16 @@
   const collectorHeadingElement = document.getElementById("collector-heading");
   const hintElement = document.getElementById("hint");
   const completion = document.getElementById("completion");
+  const completionIcon = document.getElementById("completion-icon");
   const completionEyebrow = document.getElementById("completion-eyebrow");
   const completionTitle = document.getElementById("completion-title");
   const completionMessage = document.getElementById("completion-message");
+  const completionScore = document.getElementById("completion-score");
+  const completedLevels = document.getElementById("completed-levels");
+  const continueLevelButton = document.getElementById("continue-level");
+  const replayLevelButton = document.getElementById("replay-level");
+  const replayCampaignButton = document.getElementById("replay-campaign");
+  const completionMainMenuButton = document.getElementById("completion-main-menu");
   const pauseDialog = document.getElementById("pause-dialog");
   const resumeButton = document.getElementById("resume-game");
   const musicButton = document.getElementById("music-button");
@@ -217,6 +224,7 @@
     tideRising: true,
     sunlight: 1,
     gameOver: false,
+    resultType: null,
     isPaused: false,
     collectorStatus: "idle",
     pointerDown: false,
@@ -1337,27 +1345,77 @@
     }
   }
 
-  function setCompletionContent(won) {
-    const relayExpired = !won && state.levelTimer === 0;
-    completionEyebrow.textContent = won
-      ? "THE COVE IS GLOWING"
-      : relayExpired ? "THE RELAY WINDOW CLOSED" : "THE SUN HAS SET";
-    completionTitle.textContent = won
-      ? "Beautifully done."
-      : relayExpired ? "The tide turned too soon." : "Time has drifted away.";
-    completionMessage.textContent = won
-      ? `You brought a little warmth to every pool. Final score: ${Math.floor(state.score).toLocaleString()} points.`
-      : relayExpired
-        ? `The collectors fell dark before the ${currentLevelData().timeLimit}-second relay window ended. Your score: ${Math.floor(state.score).toLocaleString()} points. Try again.`
-        : `The last light has faded. Your score: ${Math.floor(state.score).toLocaleString()} points. Take a breath and try again.`;
-    document.getElementById("play-again-label").textContent = won ? "Wander again" : "Try again";
+  function setCompletionContent(resultType) {
+    const relayExpired = resultType === "game-over" && state.levelTimer === 0;
+    completion.dataset.result = resultType;
+    completionIcon.textContent = resultType === "victory" ? "✳" : resultType === "game-over" ? "☼" : "✦";
+    completionEyebrow.textContent = resultType === "victory"
+      ? "EVERY COVE IS GLOWING"
+      : resultType === "game-over"
+        ? relayExpired ? "THE RELAY WINDOW CLOSED" : "THE SUN HAS SET"
+        : "LEVEL COMPLETE";
+    completionTitle.textContent = resultType === "victory"
+      ? "A brilliant victory!"
+      : resultType === "game-over"
+        ? "Game over."
+        : `${currentLevelData().name} complete!`;
+    completionMessage.textContent = resultType === "victory"
+      ? `You brought light to all ${LEVELS.length} levels. What a beautiful journey.`
+      : resultType === "game-over"
+        ? relayExpired
+          ? `The collectors fell dark before the ${currentLevelData().timeLimit}-second relay window ended.`
+          : "Time ran out before the collectors could be charged. Try another route."
+        : `The next level is unlocked. Continue your journey or replay ${currentLevelData().name}.`;
+    completionScore.textContent = Math.floor(state.score).toLocaleString();
+    completedLevels.textContent = `${state.completedThrough} / ${LEVELS.length}`;
+    continueLevelButton.hidden = resultType !== "level-completed";
+    replayLevelButton.hidden = resultType === "victory";
+    replayCampaignButton.hidden = resultType === "level-completed";
+    completionMainMenuButton.textContent = resultType === "victory" ? "Choose Level" : "Main Menu";
+  }
+
+  function showCompletion(resultType) {
+    state.resultType = resultType;
+    setCompletionContent(resultType);
+    if (!completion.open) completion.showModal();
+    const primaryButton = resultType === "level-completed"
+      ? continueLevelButton
+      : resultType === "victory" ? replayCampaignButton : replayLevelButton;
+    primaryButton.focus();
+  }
+
+  function finishLevel() {
+    state.gameOver = true;
+    state.collectorStatus = "complete";
+    showCompletion("level-completed");
   }
 
   function finishGame(won) {
     state.gameOver = true;
     state.collectorStatus = won ? "complete" : "time-expired";
-    setCompletionContent(won);
-    completion.hidden = false;
+    showCompletion(won ? "victory" : "game-over");
+  }
+
+  function continueToNextLevel() {
+    if (state.resultType !== "level-completed" || state.currentLevel >= LEVELS.length) return;
+    if (completion.open) completion.close();
+    state.currentLevel++;
+    state.objectiveStartedAt = GAME_DURATION - state.timer;
+    state.collectorEnergies = Array(levelCollectors(currentLevelData()).length).fill(0);
+    state.energy = 0;
+    state.litCollectors = 0;
+    if (currentLevelData().pressureLimit) state.pressure = 0;
+    state.collectorStatus = "searching";
+    state.gameOver = false;
+    state.resultType = null;
+    updateLevelGuidance();
+    poolNameElement.textContent = currentLevelData().name;
+    hintElement.textContent = currentLevelData().collectors
+      ? "Align all three relay pairs · keep every collector lit"
+      : "Watch the sun, moving obstacles, and collector route · 1–3 select";
+    updateHud();
+    draw();
+    canvas.focus();
   }
 
   function tick(timestamp) {
@@ -1448,18 +1506,7 @@
               hintElement.textContent = scoreFeedback.join(" · ");
               finishGame(true);
             } else {
-              state.currentLevel++;
-              state.objectiveStartedAt = GAME_DURATION - state.timer;
-              state.collectorEnergies = Array(levelCollectors(currentLevelData()).length).fill(0);
-              state.energy = 0;
-              state.litCollectors = 0;
-              if (currentLevelData().pressureLimit) state.pressure = 0;
-              state.collectorStatus = "searching";
-              poolNameElement.textContent = currentLevelData().name;
-              updateLevelGuidance();
-              hintElement.textContent = currentLevelData().collectors
-                ? `${scoreFeedback.join(" · ")} · Align all three relay pairs`
-                : `${scoreFeedback.join(" · ")} · Mirrors 1–3 unlocked`;
+              finishLevel();
             }
           }
         } else {
@@ -1477,6 +1524,7 @@
   }
 
   function resetGame(startLevel = state.selectedStartLevel) {
+    if (completion.open) completion.close();
     if (pauseDialog.open) pauseDialog.close();
     gameShell.classList.remove("is-paused");
     state.started = true;
@@ -1495,6 +1543,7 @@
     state.tideRising = true;
     state.sunlight = 1;
     state.gameOver = false;
+    state.resultType = null;
     state.isPaused = false;
     state.collectorStatus = "searching";
     mirrors.forEach(mirror => { mirror.angle = -0.75; });
@@ -1503,8 +1552,6 @@
     state.pointerStart = null;
     updateSun();
     updateTide();
-    setCompletionContent(true);
-    completion.hidden = true;
     updateLevelGuidance();
     poolNameElement.textContent = currentLevelData().name;
     updateHud();
@@ -1530,13 +1577,14 @@
   }
 
   function returnToLevelSelect() {
+    if (completion.open) completion.close();
     if (pauseDialog.open) pauseDialog.close();
     state.started = false;
     state.gameOver = false;
+    state.resultType = null;
     state.isPaused = false;
     state.pointerDown = false;
     state.pointerStart = null;
-    completion.hidden = true;
     gameShell.classList.remove("is-paused");
     gameShell.hidden = true;
     titleScreen.hidden = false;
@@ -1766,7 +1814,17 @@
   });
   document.getElementById("restart-game").addEventListener("click", restartGame);
   document.getElementById("paused-restart-game").addEventListener("click", restartGame);
-  document.getElementById("play-again").addEventListener("click", () => resetGame());
+  continueLevelButton.addEventListener("click", continueToNextLevel);
+  replayLevelButton.addEventListener("click", restartGame);
+  replayCampaignButton.addEventListener("click", () => {
+    resetGame(1);
+    beginGame();
+  });
+  completionMainMenuButton.addEventListener("click", returnToLevelSelect);
+  completion.addEventListener("cancel", event => {
+    event.preventDefault();
+    returnToLevelSelect();
+  });
   document.getElementById("main-menu").addEventListener("click", returnToLevelSelect);
   document.getElementById("paused-main-menu").addEventListener("click", returnToLevelSelect);
   document.getElementById("pause-game").addEventListener("click", pauseGame);
