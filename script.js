@@ -2,7 +2,7 @@
   "use strict";
 
   const canvas = document.getElementById("game");
-  const ctx = canvas.getContext("2d");
+  let ctx = canvas.getContext("2d");
   const progressFill = document.getElementById("progress-fill");
   const progressValue = document.getElementById("progress-value");
   const progressTitle = document.getElementById("progress-title");
@@ -54,6 +54,17 @@
   const exitMessage = document.getElementById("exit-message");
   const W = 1200;
   const H = 675;
+  const coveBackdrop = document.createElement("canvas");
+  coveBackdrop.width = W;
+  coveBackdrop.height = H;
+  const coveBackdropContext = coveBackdrop.getContext("2d");
+  const detailsBackdrop = document.createElement("canvas");
+  detailsBackdrop.width = W;
+  detailsBackdrop.height = H;
+  const detailsBackdropContext = detailsBackdrop.getContext("2d");
+  if (!ctx || !coveBackdropContext || !detailsBackdropContext) {
+    throw new Error("This browser could not create the required 2D canvas contexts.");
+  }
   const BEAM_COLLISION_PADDING = 8;
   const MIRROR_INTERACTION_RADIUS = 48;
   const BEAM_OBSTACLES = [
@@ -68,6 +79,7 @@
     { x: 974, y: 445, radius: 20, type: "rock", motion: { x: 25, y: 13, duration: 5.7, phase: 3.8 } },
     { x: 1060, y: 470, radius: 16, type: "kelp", motion: { x: 15, y: 18, duration: 4.8, phase: 5.1 } }
   ];
+  const ALL_BEAM_OBSTACLES = BEAM_OBSTACLES.concat(CONFLUENCE_OBSTACLES);
   const LEVELS = [
     {
       name: "Anemone Cove",
@@ -154,6 +166,7 @@
       ]
     }
   ];
+  const visiblePools = LEVELS.slice(0, 5).map(level => level.pool);
   const SESSION_PROGRESS_KEY = "halcyon-heliostat-completed-through";
   let progressStorageError = "";
 
@@ -415,7 +428,7 @@
 
   function currentObstacles() {
     return currentLevelData().collectors
-      ? BEAM_OBSTACLES.concat(CONFLUENCE_OBSTACLES)
+      ? ALL_BEAM_OBSTACLES
       : BEAM_OBSTACLES;
   }
 
@@ -840,9 +853,9 @@
     };
   }
 
-  function firstObstacleHit(start, end) {
+  function firstObstacleHit(start, end, obstacles = currentObstacles()) {
     let nearestHit = null;
-    currentObstacles().forEach(obstacle => {
+    obstacles.forEach(obstacle => {
       const position = obstaclePosition(obstacle);
       const hit = firstCircleHitOnSegment(start, end, { ...position, radius: obstacle.radius }, BEAM_COLLISION_PADDING);
       if (hit && (!nearestHit || hit.distance < nearestHit.distance)) {
@@ -855,13 +868,14 @@
   function getBeamCollision(collector, mirrorRoute) {
     const firstMirror = mirrors[mirrorRoute[0]];
     const firstMirrorPoint = { x: firstMirror.x, y: firstMirror.y };
+    const obstacles = currentObstacles();
     const incomingLength = Math.hypot(firstMirror.x - sun.x, firstMirror.y - sun.y);
     let incomingDirection = {
       x: (firstMirror.x - sun.x) / incomingLength,
       y: (firstMirror.y - sun.y) / incomingLength
     };
     const segments = [{ start: sun, end: firstMirrorPoint }];
-    const incomingBlocker = firstObstacleHit(sun, firstMirrorPoint);
+    const incomingBlocker = firstObstacleHit(sun, firstMirrorPoint, obstacles);
     if (incomingBlocker) {
       segments[0].end = incomingBlocker;
       return {
@@ -894,7 +908,7 @@
         target,
         nextMirror ? 0 : BEAM_COLLISION_PADDING
       );
-      const obstacleHit = firstObstacleHit(origin, rayEnd);
+      const obstacleHit = firstObstacleHit(origin, rayEnd, obstacles);
       const isObstructed = obstacleHit && (!targetHit || obstacleHit.distance < targetHit.distance);
       const segmentEnd = isObstructed ? obstacleHit : targetHit || rayEnd;
       segments.push({ start: origin, end: segmentEnd });
@@ -1195,22 +1209,34 @@
     }
   }
 
-  function draw() {
+  function cacheStaticArtwork() {
+    const mainContext = ctx;
+    try {
+      ctx = coveBackdropContext;
+      drawCoveHorizon();
+      drawShore();
+      ctx = detailsBackdropContext;
+      drawDetails();
+    } finally {
+      ctx = mainContext;
+    }
+  }
+
+  function draw(frameBeamStates = null) {
     ctx.clearRect(0, 0, W, H);
     drawBackground();
-    drawCoveHorizon();
-    drawShore();
+    ctx.drawImage(coveBackdrop, 0, 0);
     drawTidewater();
     drawSurfDetails();
-    LEVELS.slice(0, 5).forEach(level => {
-      const targetIndex = levelCollectors(currentLevelData()).findIndex(target =>
-        target.pool.x === level.pool.x && target.pool.y === level.pool.y
-      );
-      drawTidepool(level.pool, targetIndex === -1 ? 0 : state.collectorEnergies[targetIndex]);
-    });
-    drawDetails();
     const level = currentLevelData();
     const targets = levelCollectors(level);
+    visiblePools.forEach(pool => {
+      const targetIndex = targets.findIndex(target =>
+        target.pool.x === pool.x && target.pool.y === pool.y
+      );
+      drawTidepool(pool, targetIndex === -1 ? 0 : state.collectorEnergies[targetIndex]);
+    });
+    ctx.drawImage(detailsBackdrop, 0, 0);
     const elapsed = GAME_DURATION - state.timer - state.objectiveStartedAt;
     const paths = targets.map((target, index) => {
       const activePath = collectorPathIndex(level, elapsed, index);
@@ -1222,10 +1248,11 @@
         mirrorRoute: target.mirrorRoute || [state.activeMirrorIndex]
       };
     });
-    const beamStates = paths.map(({ collector, mirrorRoute }) => {
-      const collision = getBeamCollision(collector, mirrorRoute);
-      return { collector, mirrorRoute, collision };
-    });
+    const beamStates = frameBeamStates || paths.map(({ collector, mirrorRoute }) => ({
+      collector,
+      mirrorRoute,
+      collision: getBeamCollision(collector, mirrorRoute)
+    }));
     beamStates.forEach(({ collector, mirrorRoute, collision }) =>
       drawBeam(collision, collector, mirrorRoute)
     );
@@ -1387,12 +1414,16 @@
   function finishLevel() {
     state.gameOver = true;
     state.collectorStatus = "complete";
+    updateHud();
+    draw();
     showCompletion("level-completed");
   }
 
   function finishGame(won) {
     state.gameOver = true;
     state.collectorStatus = won ? "complete" : "time-expired";
+    updateHud();
+    draw();
     showCompletion(won ? "victory" : "game-over");
   }
 
@@ -1422,6 +1453,7 @@
     if (!state.lastTime) state.lastTime = timestamp;
     const dt = Math.min((timestamp - state.lastTime) / 1000, .05);
     state.lastTime = timestamp;
+    let frameBeamStates = null;
     if (state.started && !state.gameOver && !state.isPaused) {
       state.time += dt;
       const previousTimer = state.timer;
@@ -1442,19 +1474,21 @@
         const level = currentLevelData();
         const targets = levelCollectors(level);
         const elapsed = GAME_DURATION - state.timer - state.objectiveStartedAt;
-        const beamStates = targets.map((_, index) => {
+        frameBeamStates = targets.map((target, index) => {
           const collector = getCollectorPosition(level, elapsed, index);
-          const mirrorRoute = targets[index].mirrorRoute || [state.activeMirrorIndex];
+          const mirrorRoute = target.mirrorRoute || [state.activeMirrorIndex];
           return {
+            collector,
+            mirrorRoute,
             collision: getBeamCollision(collector, mirrorRoute)
           };
         });
-        const illuminatedCount = beamStates.filter(({ collision }) => collision.illuminated).length;
+        const illuminatedCount = frameBeamStates.filter(({ collision }) => collision.illuminated).length;
         const previousLitCollectors = state.litCollectors;
         state.litCollectors = illuminatedCount;
         if (illuminatedCount > previousLitCollectors) playSoundEffect("collector");
         const allIlluminated = illuminatedCount === targets.length;
-        const obstructedCount = beamStates.filter(({ collision }) => collision.obstructed).length;
+        const obstructedCount = frameBeamStates.filter(({ collision }) => collision.obstructed).length;
         const obstructed = obstructedCount > 0;
         const previousPressure = state.pressure;
         if (level.pressureLimit && obstructed) {
@@ -1479,7 +1513,7 @@
           : level.pressureLimit && state.pressure >= PRESSURE_WARNING_THRESHOLD ? .75 : 1;
         const energyDrainRate = criticalPressure ? .7 : .34;
         state.collectorEnergies = state.collectorEnergies.map((energy, index) =>
-          beamStates[index].collision.illuminated
+          frameBeamStates[index].collision.illuminated
             ? Math.min(ENERGY_CAPACITY, energy + dt * state.sunlight * chargeMultiplier)
             : Math.max(0, energy - dt * energyDrainRate)
         );
@@ -1510,15 +1544,15 @@
             }
           }
         } else {
-          state.collectorStatus = beamStates.every(({ collision }) => collision.submerged)
+          state.collectorStatus = frameBeamStates.every(({ collision }) => collision.submerged)
             ? "submerged"
             : obstructed ? "blocked" : "searching";
         }
       }
     }
-    if (!state.isPaused) {
+    if (!state.isPaused && !state.gameOver && !gameShell.hidden) {
       updateHud();
-      draw();
+      draw(frameBeamStates);
     }
     requestAnimationFrame(tick);
   }
@@ -1860,6 +1894,7 @@
 
   updateLevelSelector();
   updateAudioControls();
+  cacheStaticArtwork();
   resize();
   requestAnimationFrame(tick);
 })();
