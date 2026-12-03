@@ -321,6 +321,10 @@ button { font: inherit; }
   letter-spacing: .1em;
 }
 .top-note { gap: 8px; color: #73877d; font-size: 9px; }
+.top-note[data-tide-state="rising"] .sun-dot,
+.top-note[data-tide-state="ebbing"] .sun-dot { background: #6a9c9b; box-shadow: 0 0 0 3px #dcebe4; }
+.top-note[data-tide-state="high"] .sun-dot { background: #4b8990; box-shadow: 0 0 0 3px #d4e5e5; }
+.tide-readout { padding-left: 8px; border-left: 1px solid #d5dfd4; color: #57766e; font: 9px "DM Mono", Consolas, monospace; }
 .sun-dot { width: 7px; height: 7px; border-radius: 50%; background: #e4a95c; box-shadow: 0 0 0 3px #f4e5cd; }
 .sound-button {
   gap: 8px;
@@ -428,6 +432,8 @@ h1 { margin: 0; color: #294740; font-size: clamp(29px, 4vw, 39px); letter-spacin
 .collector-indicator { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #9aa698; }
 .collector-status[data-status="collecting"] .collector-indicator { background: #d89c49; box-shadow: 0 0 0 3px rgba(216, 156, 73, .16); animation: collector-pulse 1.4s ease-in-out infinite; }
 .collector-status[data-status="blocked"] .collector-indicator { background: #bd6d50; box-shadow: 0 0 0 3px rgba(189, 109, 80, .16); }
+.collector-status[data-status="submerged"] { color: #427f87; }
+.collector-status[data-status="submerged"] .collector-indicator { background: #4f9aa2; box-shadow: 0 0 0 3px rgba(79, 154, 162, .17); animation: tide-pulse 1.8s ease-in-out infinite; }
 .collector-status[data-status="complete"] .collector-indicator { background: #648e6c; box-shadow: 0 0 0 3px rgba(100, 142, 108, .14); }
 .collector-status[data-status="time-expired"] .collector-indicator { background: #bd6d50; box-shadow: 0 0 0 3px rgba(189, 109, 80, .14); }
 .progress-label { display: flex; justify-content: space-between; }
@@ -435,6 +441,7 @@ h1 { margin: 0; color: #294740; font-size: clamp(29px, 4vw, 39px); letter-spacin
 .progress-track { height: 4px; margin-top: 8px; overflow: hidden; border-radius: 5px; background: #dce5d8; }
 .progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #dca765, #85a875); transition: width .12s linear; }
 @keyframes collector-pulse { 50% { box-shadow: 0 0 0 5px rgba(216, 156, 73, .08); } }
+@keyframes tide-pulse { 50% { box-shadow: 0 0 0 5px rgba(79, 154, 162, .08); } }
 .canvas-caption {
   position: absolute;
   z-index: 2;
@@ -528,6 +535,7 @@ kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; bord
   .timer-card strong { font-size: 13px; }
   .collector-status { gap: 5px; font-size: 8px !important; }
   .collector-indicator { width: 6px; height: 6px; }
+  .tide-readout { font-size: 8px; }
   .progress-track { height: 3px; margin-top: 7px; }
   .canvas-caption { bottom: 8px; gap: 5px; font-size: 6px; }
   .footer { min-height: 44px; }
@@ -566,5 +574,6 @@ kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; bord
     animation-iteration-count: 1 !important;
   }
   .collector-indicator { animation-duration: .01ms !important; }
+  .collector-status[data-status="submerged"] .collector-indicator { animation-duration: .01ms !important; }
   .pressure-card[data-zone="critical"] { animation-duration: .01ms !important; }
 }

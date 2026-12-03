@@ -16,6 +16,9 @@
   const pressureGauge = document.getElementById("pressure-gauge");
   const pressureValue = document.getElementById("pressure-value");
   const pressureMarker = document.getElementById("pressure-marker");
+  const tideNote = document.getElementById("tide-note");
+  const tideStatusElement = document.getElementById("tide-status");
+  const tideReadout = document.getElementById("tide-readout");
   const collectorStatusElement = document.getElementById("collector-status");
   const collectorStatusLabel = document.getElementById("collector-status-label");
   const hintElement = document.getElementById("hint");
@@ -67,6 +70,9 @@
   const PRESSURE_RELIEF_RATE = 8;
   const PRESSURE_CHARGE_RELIEF_RATE = 18;
   const GAME_DURATION = 120;
+  const TIDE_CYCLE_DURATION = 80;
+  const TIDE_LOW_SURFACE_Y = 570;
+  const TIDE_HIGH_SURFACE_Y = 380;
   const COLLECTOR_PATH_DURATION = 24;
   const SUN_SWEEP_DURATION = 600;
   const SUN_SHIMMER_DURATION = 12;
@@ -75,6 +81,7 @@
     searching: "SEARCHING",
     collecting: "CHARGING",
     blocked: "BLOCKED",
+    submerged: "SUBMERGED",
     complete: "COMPLETE",
     "time-expired": "TIME EXPIRED"
   };
@@ -90,6 +97,8 @@
     timer: GAME_DURATION,
     energy: 0,
     pressure: 0,
+    tideLevel: 0,
+    tideRising: true,
     sunlight: 1,
     gameOver: false,
     isPaused: false,
@@ -140,6 +149,21 @@
 
   function currentCollectorPosition() {
     return getCollectorPosition(currentLevelData(), GAME_DURATION - state.timer);
+  }
+
+  function updateTide() {
+    const elapsed = GAME_DURATION - state.timer;
+    const phase = elapsed / TIDE_CYCLE_DURATION * Math.PI * 2;
+    state.tideLevel = (1 - Math.cos(phase)) / 2;
+    state.tideRising = Math.sin(phase) >= 0;
+  }
+
+  function getTideSurfaceY() {
+    return TIDE_LOW_SURFACE_Y - state.tideLevel * (TIDE_LOW_SURFACE_Y - TIDE_HIGH_SURFACE_Y);
+  }
+
+  function collectorIsSubmerged(collector) {
+    return collector.y >= getTideSurfaceY();
   }
 
   function activeMirror() {
@@ -360,6 +384,66 @@
     }
   }
 
+  function drawTidewater() {
+    const surfaceY = getTideSurfaceY();
+    const wavePhase = state.time * 1.15;
+    const waveHeight = 3 + state.tideLevel * 2;
+    const coastline = [[0, 357], [146, 337], [268, 352], [382, 330], [517, 354], [635, 333], [756, 353], [875, 331], [1008, 356], [1112, 338], [1200, 348]];
+
+    ctx.beginPath();
+    ctx.moveTo(coastline[0][0], coastline[0][1]);
+    for (let i = 1; i < coastline.length; i++) ctx.lineTo(coastline[i][0], coastline[i][1]);
+    for (let x = W; x >= 0; x -= 24) {
+      const y = surfaceY + Math.sin(x * .018 - wavePhase) * waveHeight;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    const exposedBed = ctx.createLinearGradient(0, 340, 0, surfaceY);
+    exposedBed.addColorStop(0, "rgba(190,178,143,.62)");
+    exposedBed.addColorStop(1, "rgba(204,187,145,.76)");
+    ctx.fillStyle = exposedBed;
+    ctx.fill();
+
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 24) {
+      const y = surfaceY + Math.sin(x * .018 - wavePhase) * waveHeight;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    const water = ctx.createLinearGradient(0, surfaceY, 0, H);
+    water.addColorStop(0, "#75a99a");
+    water.addColorStop(.24, "#53877f");
+    water.addColorStop(1, "#376b6c");
+    ctx.fillStyle = water;
+    ctx.fill();
+
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(235,245,218,.72)";
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 24) {
+      const y = surfaceY + Math.sin(x * .018 - wavePhase) * waveHeight;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(224,241,216,.2)";
+    for (let row = 1; row <= 2; row++) {
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 40) {
+        const y = surfaceY + row * 22 + Math.sin(x * .014 - wavePhase * (row + 1)) * 3;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawSurfDetails() {
     const shimmer = .5 + Math.sin(state.time * 1.3) * .5;
     for (let i = 0; i < 13; i++) {
@@ -527,7 +611,9 @@
     const collectorHit = incomingBlocker
       ? null
       : firstCircleHitOnSegment(mirrorPoint, rayEnd, collector, BEAM_COLLISION_PADDING);
+    const submerged = collectorIsSubmerged(collector);
     const illuminated = Boolean(
+      !submerged &&
       collectorHit && (!reflectedBlocker || collectorHit.distance < reflectedBlocker.distance)
     );
     const obstructed = Boolean(
@@ -535,7 +621,7 @@
       (reflectedBlocker && (!collectorHit || reflectedBlocker.distance < collectorHit.distance))
     );
 
-    return { illuminated, obstructed, incomingBlocker, reflectedBlocker };
+    return { illuminated, obstructed, submerged, incomingBlocker, reflectedBlocker };
   }
 
   function rayToBoundary(origin, direction) {
@@ -660,30 +746,42 @@
     ctx.restore();
   }
 
-  function drawEnergyCollector(collector, illuminated) {
+  function drawEnergyCollector(collector, illuminated, submerged) {
     const pulse = .5 + Math.sin(state.time * 2.6) * .5;
-    const glowRadius = illuminated ? 38 + pulse * 5 : 28;
-    const glowOpacity = illuminated ? .28 + pulse * .16 : .08 + pulse * .04;
+    const glowRadius = submerged ? 25 : illuminated ? 38 + pulse * 5 : 28;
+    const glowOpacity = submerged ? .12 : illuminated ? .28 + pulse * .16 : .08 + pulse * .04;
     const glow = ctx.createRadialGradient(collector.x, collector.y, 1, collector.x, collector.y, glowRadius);
-    glow.addColorStop(0, `rgba(255,226,151,${glowOpacity})`);
-    glow.addColorStop(1, "rgba(255,226,151,0)");
+    glow.addColorStop(0, submerged ? `rgba(129,207,207,${glowOpacity})` : `rgba(255,226,151,${glowOpacity})`);
+    glow.addColorStop(1, "rgba(129,207,207,0)");
     ctx.fillStyle = glow;
     ctx.fillRect(collector.x - glowRadius, collector.y - glowRadius, glowRadius * 2, glowRadius * 2);
 
-    ctx.strokeStyle = `rgba(255,242,193,${illuminated ? .92 : .58})`;
+    ctx.strokeStyle = submerged
+      ? "rgba(169,220,218,.56)"
+      : `rgba(255,242,193,${illuminated ? .92 : .58})`;
     ctx.lineWidth = illuminated ? 2 : 1.25;
     ctx.beginPath();
     ctx.arc(collector.x, collector.y, collector.radius, 0, Math.PI * 2);
     ctx.stroke();
 
     const core = ctx.createRadialGradient(collector.x - 3, collector.y - 4, 1, collector.x, collector.y, 9);
-    core.addColorStop(0, illuminated ? "#fffbe2" : "#f7e5b6");
-    core.addColorStop(.55, illuminated ? "#ffd874" : "#dcb96f");
-    core.addColorStop(1, illuminated ? "#e59d46" : "#9c9979");
+    core.addColorStop(0, submerged ? "#d9f0e9" : illuminated ? "#fffbe2" : "#f7e5b6");
+    core.addColorStop(.55, submerged ? "#83c7c1" : illuminated ? "#ffd874" : "#dcb96f");
+    core.addColorStop(1, submerged ? "#477f7d" : illuminated ? "#e59d46" : "#9c9979");
     ctx.fillStyle = core;
     ctx.beginPath();
     ctx.arc(collector.x, collector.y, 7, 0, Math.PI * 2);
     ctx.fill();
+
+    if (submerged) {
+      ctx.strokeStyle = "rgba(207,239,226,.66)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(collector.x - 12, collector.y - 2);
+      ctx.quadraticCurveTo(collector.x - 6, collector.y - 5, collector.x, collector.y - 2);
+      ctx.quadraticCurveTo(collector.x + 6, collector.y + 1, collector.x + 12, collector.y - 2);
+      ctx.stroke();
+    }
   }
 
   function drawMirror(mirror, index) {
@@ -775,6 +873,7 @@
     drawBackground();
     drawCoveHorizon();
     drawShore();
+    drawTidewater();
     drawSurfDetails();
     LEVELS.forEach(level => drawTidepool(level.pool));
     drawDetails();
@@ -787,7 +886,7 @@
       ? collision.incomingBlocker.obstacle
       : collision.reflectedBlocker ? collision.reflectedBlocker.obstacle : null;
     BEAM_OBSTACLES.forEach(obstacle => drawObstacle(obstacle, hitObstacle === obstacle));
-    drawEnergyCollector(collector, collision.illuminated);
+    drawEnergyCollector(collector, collision.illuminated, collision.submerged);
     mirrors.forEach(drawMirror);
   }
 
@@ -847,6 +946,19 @@
     pressureGauge.setAttribute("aria-valuenow", String(pressure));
     pressureGauge.setAttribute("aria-valuetext", `${pressureZone}, ${pressure}%`);
     pressureMarker.style.left = `${pressure}%`;
+    const tidePercent = Math.round(state.tideLevel * 100);
+    const tideState = tidePercent <= 8
+      ? "low"
+      : tidePercent >= 92 ? "high" : state.tideRising ? "rising" : "ebbing";
+    const tideLabels = {
+      low: "LOW TIDE",
+      rising: "RISING TIDE",
+      high: "HIGH TIDE",
+      ebbing: "EBBING TIDE"
+    };
+    tideNote.dataset.tideState = tideState;
+    tideStatusElement.textContent = tideLabels[tideState];
+    tideReadout.textContent = `${tidePercent}%`;
     scoreElement.textContent = String(state.score);
     scoreTotalElement.textContent = ` / ${LEVELS.length}`;
     currentLevelElement.textContent = String(state.currentLevel).padStart(2, "0");
@@ -885,6 +997,7 @@
     if (state.started && !state.gameOver && !state.isPaused) {
       state.timer = Math.max(0, state.timer - dt);
       updateSun();
+      updateTide();
       if (state.timer === 0) {
         finishGame(false);
       } else {
@@ -913,7 +1026,9 @@
             }
           }
         } else {
-          state.collectorStatus = collision.obstructed ? "blocked" : "searching";
+          state.collectorStatus = collision.submerged
+            ? "submerged"
+            : collision.obstructed ? "blocked" : "searching";
           state.energy = Math.max(0, state.energy - dt * .34);
         }
       }
@@ -930,6 +1045,8 @@
     state.timer = GAME_DURATION;
     state.energy = 0;
     state.pressure = 0;
+    state.tideLevel = 0;
+    state.tideRising = true;
     state.sunlight = 1;
     state.gameOver = false;
     state.isPaused = false;
@@ -939,6 +1056,7 @@
     state.pointerDown = false;
     state.pointerStart = null;
     updateSun();
+    updateTide();
     setCompletionContent(true);
     completion.hidden = true;
     hintElement.textContent = "Click or drag a mirror · 1–3 select";
@@ -951,6 +1069,7 @@
     state.started = true;
     state.collectorStatus = "searching";
     updateSun();
+    updateTide();
     instructionsDialog.close();
     titleScreen.hidden = true;
     gameShell.hidden = false;
