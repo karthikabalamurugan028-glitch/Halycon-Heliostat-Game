@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
   const progressFill = document.getElementById("progress-fill");
   const progressValue = document.getElementById("progress-value");
+  const progressTitle = document.getElementById("progress-title");
   const scoreElement = document.getElementById("score");
   const currentLevelElement = document.getElementById("current-level");
   const poolNameElement = document.getElementById("pool-name");
@@ -23,6 +24,7 @@
   const sunAngleReadout = document.getElementById("sun-angle-readout");
   const collectorStatusElement = document.getElementById("collector-status");
   const collectorStatusLabel = document.getElementById("collector-status-label");
+  const collectorHeadingElement = document.getElementById("collector-heading");
   const hintElement = document.getElementById("hint");
   const completion = document.getElementById("completion");
   const completionEyebrow = document.getElementById("completion-eyebrow");
@@ -42,6 +44,12 @@
     { x: 476, y: 444, radius: 17, type: "rock", motion: { x: 0, y: 18, duration: 6, phase: 1 } },
     { x: 744, y: 466, radius: 17, type: "kelp", motion: { x: 17, y: 0, duration: 5, phase: 2 } },
     { x: 938, y: 472, radius: 18, type: "rock", motion: { x: 22, y: 12, duration: 8, phase: 3 } }
+  ];
+  const CONFLUENCE_OBSTACLES = [
+    { x: 806, y: 438, radius: 16, type: "kelp", motion: { x: 23, y: 10, duration: 5.2, phase: .7 } },
+    { x: 865, y: 456, radius: 22, type: "rock", motion: { x: 18, y: 17, duration: 6.4, phase: 2.1 } },
+    { x: 974, y: 445, radius: 20, type: "rock", motion: { x: 25, y: 13, duration: 5.7, phase: 3.8 } },
+    { x: 1060, y: 470, radius: 16, type: "kelp", motion: { x: 15, y: 18, duration: 4.8, phase: 5.1 } }
   ];
   const LEVELS = [
     {
@@ -92,6 +100,36 @@
         [[787, 407], [803, 387], [827, 386], [843, 404], [833, 424], [812, 431], [791, 421]],
         [[787, 407], [796, 386], [813, 374], [835, 380], [850, 397], [852, 418], [839, 436], [819, 442], [800, 430]]
       ]
+    },
+    {
+      name: "The Threefold Confluence",
+      sunSweepDuration: 34,
+      collectors: [
+        {
+          pool: { x: 815, y: 408, radius: 28, color: "#f0a36f" },
+          collectorPathDuration: 12,
+          collectorPaths: [
+            [[787, 407], [803, 387], [827, 386], [843, 404], [833, 424], [812, 431], [791, 421]],
+            [[787, 407], [796, 386], [813, 374], [835, 380], [850, 397], [852, 418], [839, 436], [819, 442], [800, 430]]
+          ]
+        },
+        {
+          pool: { x: 992, y: 406, radius: 29, color: "#a9d8bd" },
+          collectorPathDuration: 14,
+          collectorPaths: [
+            [[963, 401], [982, 382], [1007, 385], [1022, 405], [1009, 425], [985, 429], [966, 415]],
+            [[963, 401], [970, 378], [991, 367], [1016, 374], [1034, 394], [1034, 416], [1015, 435], [991, 440], [972, 428]]
+          ]
+        },
+        {
+          pool: { x: 1050, y: 526, radius: 30, color: "#8fcaba" },
+          collectorPathDuration: 16,
+          collectorPaths: [
+            [[1017, 522], [1037, 502], [1062, 504], [1081, 523], [1070, 545], [1048, 552], [1026, 542]],
+            [[1017, 522], [1024, 499], [1043, 483], [1067, 486], [1088, 503], [1096, 525], [1084, 548], [1063, 564], [1040, 563], [1024, 546]]
+          ]
+        }
+      ]
     }
   ];
   const ENERGY_CAPACITY = 1.8;
@@ -132,6 +170,8 @@
     objectiveStartedAt: 0,
     timer: GAME_DURATION,
     energy: 0,
+    collectorEnergies: [0],
+    litCollectors: 0,
     pressure: 0,
     tideLevel: 0,
     tideRising: true,
@@ -169,29 +209,49 @@
 
   function updateLevelGuidance() {
     const isTutorial = state.currentLevel === 1;
+    const isConfluence = Boolean(currentLevelData().collectors);
     extraMirrorKeys.hidden = isTutorial;
+    progressTitle.textContent = isConfluence ? "NETWORK" : "ENERGY";
+    energyGauge.setAttribute("aria-label", isConfluence ? "Network charge progress" : "Collector energy");
+    collectorHeadingElement.textContent = isConfluence ? "COLLECTORS" : "COLLECTOR";
     levelGuidanceElement.textContent = isTutorial
       ? "One mirror only. Rotate with ← → or click, then drag to aim at the moving collector."
-      : "Three mirrors are unlocked. The collector switches routes each lap as the sun angle and moving obstacles shift.";
+      : isConfluence
+        ? "Three mirrors, three moving collectors. Keep every light path aligned together as routes and obstacles shift."
+        : "Three mirrors are unlocked. The collector switches routes each lap as the sun angle and moving obstacles shift.";
     canvas.setAttribute(
       "aria-label",
       isTutorial
         ? "First level: one mirror and one moving collector. Rotate mirror 1 to direct sunlight onto the collector."
-        : "Coastal tidepool puzzle with three mirrors, alternating collector paths, moving rocks and kelp, shifting sunlight, and rising tidewater."
+        : isConfluence
+          ? "Final level: coordinate three mirrors to illuminate three moving collectors at once while avoiding moving rocks and kelp."
+          : "Coastal tidepool puzzle with three mirrors, alternating collector paths, moving rocks and kelp, shifting sunlight, and rising tidewater."
     );
     hintElement.textContent = isTutorial
       ? "Mirror 1 · ← → rotate · drag to aim at the collector"
-      : "Watch the sun, moving obstacles, and collector route · 1–3 select";
+      : isConfluence
+        ? "Keep all three beams on target · 1–3 select mirrors"
+        : "Watch the sun, moving obstacles, and collector route · 1–3 select";
   }
 
-  function collectorPathIndex(level, elapsed) {
-    return Math.floor(Math.max(0, elapsed) / level.collectorPathDuration) % level.collectorPaths.length;
+  function levelCollectors(level) {
+    return level.collectors || [{
+      pool: level.pool,
+      collectorPathDuration: level.collectorPathDuration,
+      collectorPaths: level.collectorPaths
+    }];
   }
 
-  function getCollectorPosition(level, elapsed) {
+  function collectorPathIndex(level, elapsed, collectorIndex = 0) {
+    const target = levelCollectors(level)[collectorIndex];
+    return Math.floor(Math.max(0, elapsed) / target.collectorPathDuration) % target.collectorPaths.length;
+  }
+
+  function getCollectorPosition(level, elapsed, collectorIndex = 0) {
     const elapsedTime = Math.max(0, elapsed);
-    const points = level.collectorPaths[collectorPathIndex(level, elapsedTime)];
-    const progress = (elapsedTime % level.collectorPathDuration) / level.collectorPathDuration * points.length;
+    const target = levelCollectors(level)[collectorIndex];
+    const points = target.collectorPaths[collectorPathIndex(level, elapsedTime, collectorIndex)];
+    const progress = (elapsedTime % target.collectorPathDuration) / target.collectorPathDuration * points.length;
     const segment = Math.floor(progress);
     const t = progress - segment;
     const tSquared = t * t;
@@ -207,10 +267,6 @@
       (-p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis]) * tCubed
     );
     return { x: interpolate(0), y: interpolate(1), radius: 13 };
-  }
-
-  function currentCollectorPosition() {
-    return getCollectorPosition(currentLevelData(), GAME_DURATION - state.timer - state.objectiveStartedAt);
   }
 
   function obstaclePosition(obstacle) {
@@ -236,6 +292,12 @@
 
   function collectorIsSubmerged(collector) {
     return collector.y >= getTideSurfaceY();
+  }
+
+  function currentObstacles() {
+    return currentLevelData().collectors
+      ? BEAM_OBSTACLES.concat(CONFLUENCE_OBSTACLES)
+      : BEAM_OBSTACLES;
   }
 
   function activeMirror() {
@@ -547,7 +609,7 @@
     });
   }
 
-  function drawTidepool(pool) {
+  function drawTidepool(pool, energy = 0) {
     const pulse = .5 + Math.sin(state.time * 2.2) * .5;
     const r = pool.radius;
     ctx.save();
@@ -557,7 +619,7 @@
     ctx.ellipse(0, 7, r * 1.55, r * .88, -.12, 0, Math.PI * 2);
     ctx.fill();
     const water = ctx.createRadialGradient(-r * .35, -r * .25, 2, 0, 0, r * 1.35);
-    water.addColorStop(0, state.energy > 0 ? "#c8dfbc" : pool.color);
+    water.addColorStop(0, energy > 0 ? "#c8dfbc" : pool.color);
     water.addColorStop(.48, "#83b8a8");
     water.addColorStop(1, "#4e8178");
     ctx.fillStyle = water;
@@ -592,7 +654,7 @@
     ctx.stroke();
     ctx.restore();
 
-    const glimmer = Math.min(1, state.energy / ENERGY_CAPACITY);
+    const glimmer = Math.min(1, energy / ENERGY_CAPACITY);
     if (glimmer > 0) {
       const halo = ctx.createRadialGradient(pool.x, pool.y, 2, pool.x, pool.y, 62 + pulse * 8);
       halo.addColorStop(0, `rgba(255,225,158,${.1 + glimmer * .3})`);
@@ -600,7 +662,7 @@
       ctx.fillStyle = halo;
       ctx.fillRect(pool.x - 75, pool.y - 75, 150, 150);
     }
-    if (state.energy > ENERGY_CAPACITY * .75) {
+    if (energy > ENERGY_CAPACITY * .75) {
       ctx.fillStyle = `rgba(255,230,173,${.58 + pulse * .3})`;
       ctx.beginPath();
       ctx.arc(pool.x, pool.y, 5 + pulse * 2, 0, Math.PI * 2);
@@ -617,8 +679,8 @@
     }
   }
 
-  function getBeam() {
-    const mirror = activeMirror();
+  function getBeam(mirrorIndex = state.activeMirrorIndex) {
+    const mirror = mirrors[mirrorIndex];
     const incomingX = mirror.x - sun.x;
     const incomingY = mirror.y - sun.y;
     const incomingLength = Math.hypot(incomingX, incomingY);
@@ -665,7 +727,7 @@
 
   function firstObstacleHit(start, end) {
     let nearestHit = null;
-    BEAM_OBSTACLES.forEach(obstacle => {
+    currentObstacles().forEach(obstacle => {
       const position = obstaclePosition(obstacle);
       const hit = firstCircleHitOnSegment(start, end, { ...position, radius: obstacle.radius }, BEAM_COLLISION_PADDING);
       if (hit && (!nearestHit || hit.distance < nearestHit.distance)) {
@@ -675,8 +737,8 @@
     return nearestHit;
   }
 
-  function getBeamCollision(collector, beam) {
-    const mirror = activeMirror();
+  function getBeamCollision(collector, beam, mirrorIndex = state.activeMirrorIndex) {
+    const mirror = mirrors[mirrorIndex];
     const mirrorPoint = { x: mirror.x, y: mirror.y };
     const incomingBlocker = firstObstacleHit(sun, mirrorPoint);
     const rayEnd = rayToBoundary(mirrorPoint, beam);
@@ -731,8 +793,8 @@
     ctx.fill();
   }
 
-  function drawBeam(beam, collision, collector) {
-    const mirror = activeMirror();
+  function drawBeam(beam, collision, collector, mirrorIndex = state.activeMirrorIndex) {
+    const mirror = mirrors[mirrorIndex];
     const origin = { x: mirror.x, y: mirror.y };
     const direction = { x: beam.x, y: beam.y };
     const end = collision.reflectedBlocker || rayToBoundary(origin, direction);
@@ -976,21 +1038,50 @@
     drawShore();
     drawTidewater();
     drawSurfDetails();
-    LEVELS.forEach(level => drawTidepool(level.pool));
+    LEVELS.slice(0, 5).forEach(level => {
+      const targetIndex = levelCollectors(currentLevelData()).findIndex(target =>
+        target.pool.x === level.pool.x && target.pool.y === level.pool.y
+      );
+      drawTidepool(level.pool, targetIndex === -1 ? 0 : state.collectorEnergies[targetIndex]);
+    });
     drawDetails();
-    const collector = currentCollectorPosition();
-    const beam = getBeam();
-    const collision = getBeamCollision(collector, beam);
     const level = currentLevelData();
+    const targets = levelCollectors(level);
     const elapsed = GAME_DURATION - state.timer - state.objectiveStartedAt;
-    const activePath = collectorPathIndex(level, elapsed);
-    level.collectorPaths.forEach((points, index) => drawCollectorPath(points, index === activePath));
-    drawBeam(beam, collision, collector);
-    const hitObstacle = collision.incomingBlocker
-      ? collision.incomingBlocker.obstacle
-      : collision.reflectedBlocker ? collision.reflectedBlocker.obstacle : null;
-    BEAM_OBSTACLES.forEach(obstacle => drawObstacle(obstacle, hitObstacle === obstacle));
-    drawEnergyCollector(collector, collision.illuminated, collision.submerged);
+    const paths = targets.map((target, index) => {
+      const activePath = collectorPathIndex(level, elapsed, index);
+      target.collectorPaths.forEach((points, pathIndex) =>
+        drawCollectorPath(points, pathIndex === activePath)
+      );
+      return {
+        collector: getCollectorPosition(level, elapsed, index),
+        mirrorIndex: targets.length > 1 ? index : state.activeMirrorIndex
+      };
+    });
+    const beamStates = paths.map(({ collector, mirrorIndex }) => {
+      const beam = getBeam(mirrorIndex);
+      const collision = getBeamCollision(collector, beam, mirrorIndex);
+      return { collector, mirrorIndex, beam, collision };
+    });
+    beamStates.forEach(({ collector, mirrorIndex, beam, collision }) =>
+      drawBeam(beam, collision, collector, mirrorIndex)
+    );
+    const hitObstacles = new Set();
+    beamStates.forEach(({ collision }) => {
+      if (collision.incomingBlocker) hitObstacles.add(collision.incomingBlocker.obstacle);
+      if (collision.reflectedBlocker) hitObstacles.add(collision.reflectedBlocker.obstacle);
+    });
+    currentObstacles().forEach(obstacle => drawObstacle(obstacle, hitObstacles.has(obstacle)));
+    beamStates.forEach(({ collector, collision }, index) => {
+      drawEnergyCollector(collector, collision.illuminated, collision.submerged);
+      if (targets.length > 1) {
+        ctx.fillStyle = "rgba(255,248,221,.94)";
+        ctx.font = '10px "DM Mono", Consolas, monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(index + 1), collector.x, collector.y + 25);
+      }
+    });
     availableMirrorIndices().forEach(index => drawMirror(mirrors[index], index));
   }
 
@@ -1031,7 +1122,9 @@
     const mirrorNumber = availableMirrorIndices().indexOf(index) + 1;
     hintElement.textContent = state.currentLevel === 1
       ? "Mirror 1 selected · rotate with ← → · drag to aim at the collector"
-      : `Mirror ${mirrorNumber} selected · click or drag to aim`;
+      : currentLevelData().collectors
+        ? `Mirror ${mirrorNumber} selected · keep all three light paths aligned`
+        : `Mirror ${mirrorNumber} selected · click or drag to aim`;
     draw();
   }
 
@@ -1080,7 +1173,11 @@
     if (timerElement.textContent !== timerText) timerElement.textContent = timerText;
     timerCard.dataset.urgent = String(remaining <= 15);
     collectorStatusElement.dataset.status = state.collectorStatus;
-    collectorStatusLabel.textContent = COLLECTOR_LABELS[state.collectorStatus];
+    if (currentLevelData().collectors) {
+      collectorStatusLabel.textContent = `${state.litCollectors}/${state.collectorEnergies.length} LIT`;
+    } else {
+      collectorStatusLabel.textContent = COLLECTOR_LABELS[state.collectorStatus];
+    }
   }
 
   function setCompletionContent(won) {
@@ -1111,21 +1208,38 @@
       if (state.timer === 0) {
         finishGame(false);
       } else {
-        const collision = getBeamCollision(currentCollectorPosition(), getBeam());
-        if (collision.obstructed) {
+        const level = currentLevelData();
+        const targets = levelCollectors(level);
+        const elapsed = GAME_DURATION - state.timer - state.objectiveStartedAt;
+        const beamStates = targets.map((_, index) => {
+          const collector = getCollectorPosition(level, elapsed, index);
+          const mirrorIndex = targets.length > 1 ? index : state.activeMirrorIndex;
+          return {
+            collision: getBeamCollision(collector, getBeam(mirrorIndex), mirrorIndex)
+          };
+        });
+        const illuminatedCount = beamStates.filter(({ collision }) => collision.illuminated).length;
+        state.litCollectors = illuminatedCount;
+        const allIlluminated = illuminatedCount === targets.length;
+        const obstructed = beamStates.some(({ collision }) => collision.obstructed);
+        if (obstructed) {
           state.pressure = Math.min(100, state.pressure + dt * PRESSURE_BUILD_RATE);
         } else {
-          const reliefRate = collision.illuminated
+          const reliefRate = allIlluminated
             ? PRESSURE_CHARGE_RELIEF_RATE
             : PRESSURE_RELIEF_RATE;
           state.pressure = Math.max(0, state.pressure - dt * reliefRate);
         }
-        if (collision.illuminated) {
+        state.collectorEnergies = state.collectorEnergies.map((energy, index) =>
+          beamStates[index].collision.illuminated
+            ? Math.min(ENERGY_CAPACITY, energy + dt * state.sunlight)
+            : Math.max(0, energy - dt * .34)
+        );
+        state.energy = state.collectorEnergies.reduce((total, energy) => total + energy, 0) / targets.length;
+        if (illuminatedCount > 0) {
           state.collectorStatus = "collecting";
-          state.score += dt * POINTS_PER_ILLUMINATED_SECOND;
-          state.energy = Math.min(ENERGY_CAPACITY, state.energy + dt * state.sunlight);
-          if (state.energy >= ENERGY_CAPACITY) {
-            state.energy = 0;
+          state.score += dt * POINTS_PER_ILLUMINATED_SECOND * illuminatedCount;
+          if (state.collectorEnergies.every(energy => energy >= ENERGY_CAPACITY)) {
             const objectiveElapsed = GAME_DURATION - state.timer - state.objectiveStartedAt;
             const efficiencyBonus = Math.max(
               0,
@@ -1145,17 +1259,21 @@
             } else {
               state.currentLevel++;
               state.objectiveStartedAt = GAME_DURATION - state.timer;
+              state.collectorEnergies = Array(levelCollectors(currentLevelData()).length).fill(0);
+              state.energy = 0;
+              state.litCollectors = 0;
               state.collectorStatus = "searching";
               poolNameElement.textContent = currentLevelData().name;
               updateLevelGuidance();
-              hintElement.textContent = `${scoreFeedback.join(" · ")} · Mirrors 1–3 unlocked`;
+              hintElement.textContent = currentLevelData().collectors
+                ? `${scoreFeedback.join(" · ")} · Keep all three beams aligned`
+                : `${scoreFeedback.join(" · ")} · Mirrors 1–3 unlocked`;
             }
           }
         } else {
-          state.collectorStatus = collision.submerged
+          state.collectorStatus = beamStates.every(({ collision }) => collision.submerged)
             ? "submerged"
-            : collision.obstructed ? "blocked" : "searching";
-          state.energy = Math.max(0, state.energy - dt * .34);
+            : obstructed ? "blocked" : "searching";
         }
       }
     }
@@ -1171,6 +1289,8 @@
     state.objectiveStartedAt = 0;
     state.timer = GAME_DURATION;
     state.energy = 0;
+    state.collectorEnergies = [0];
+    state.litCollectors = 0;
     state.pressure = 0;
     state.tideLevel = 0;
     state.tideRising = true;
