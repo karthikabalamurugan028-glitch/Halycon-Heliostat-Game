@@ -78,6 +78,19 @@
         <p class="eyebrow">A LITTLE LIGHT, A LOT OF LIFE</p>
         <h1 id="game-title">The tide is turning.</h1>
       </div>
+      <div class="pressure-card" id="pressure-card" data-zone="safe">
+        <div class="pressure-heading">
+          <span class="hud-label">SYSTEM PRESSURE</span>
+          <strong id="pressure-value">SAFE · 0%</strong>
+        </div>
+        <div class="pressure-scale" id="pressure-gauge" role="meter" aria-label="System pressure" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Safe, 0%">
+          <span class="pressure-zone safe-zone" aria-hidden="true"></span>
+          <span class="pressure-zone warning-zone" aria-hidden="true"></span>
+          <span class="pressure-zone critical-zone" aria-hidden="true"></span>
+          <span class="pressure-marker" id="pressure-marker" aria-hidden="true"></span>
+        </div>
+        <div class="pressure-legend" aria-hidden="true"><span>SAFE</span><span>WARNING</span><span>CRITICAL</span></div>
+      </div>
       <p class="intro-copy">Turn the heliostat and guide a ribbon of sunlight<br class="desktop-break"> onto the collectors moving above the pools.</p>
     </section>
 

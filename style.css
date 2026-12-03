@@ -335,15 +335,53 @@ button { font: inherit; }
 .sound-button[aria-pressed="true"] span:first-child { color: #c78645; }
 
 .intro {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 250px) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
   padding: 35px 2px 20px;
 }
+.pressure-card {
+  padding: 10px 12px 8px;
+  border: 1px solid rgba(66, 94, 77, .14);
+  border-radius: 5px;
+  background: rgba(248, 249, 239, .72);
+  box-shadow: 0 3px 14px rgba(62, 87, 69, .06);
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.pressure-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pressure-heading .hud-label { color: #82948a; font-size: 8px; }
+.pressure-heading strong { color: #648e6c; font: 9px "DM Mono", Consolas, monospace; white-space: nowrap; }
+.pressure-scale { position: relative; display: grid; grid-template-columns: 60fr 25fr 15fr; height: 8px; margin: 9px 2px 5px; border-radius: 5px; }
+.pressure-zone { display: block; }
+.safe-zone { border-radius: 5px 0 0 5px; background: #79a879; }
+.warning-zone { background: #e4ad55; }
+.critical-zone { border-radius: 0 5px 5px 0; background: #c76e55; }
+.pressure-marker {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 14px;
+  border: 2px solid #fffdf2;
+  border-radius: 3px;
+  background: #41634e;
+  box-shadow: 0 1px 5px rgba(35, 54, 43, .4);
+  transform: translate(-50%, -50%);
+  transition: left .18s linear, background-color .2s;
+}
+.pressure-legend { display: flex; justify-content: space-between; color: #82948a; font: 7px "DM Mono", Consolas, monospace; letter-spacing: .06em; }
+.pressure-card[data-zone="warning"] { border-color: rgba(206, 148, 57, .48); background: rgba(255, 247, 226, .9); }
+.pressure-card[data-zone="warning"] .pressure-heading strong { color: #ad752b; }
+.pressure-card[data-zone="warning"] .pressure-marker { background: #b47c32; }
+.pressure-card[data-zone="critical"] { border-color: rgba(189, 91, 67, .62); background: rgba(255, 237, 226, .95); box-shadow: 0 3px 16px rgba(164, 71, 53, .16); animation: pressure-alert 1s ease-in-out infinite alternate; }
+.pressure-card[data-zone="critical"] .pressure-heading strong { color: #ae4f3d; }
+.pressure-card[data-zone="critical"] .pressure-marker { background: #a94338; }
+@keyframes pressure-alert { to { box-shadow: 0 3px 20px rgba(164, 71, 53, .3); } }
 .eyebrow { margin: 0 0 8px; color: #8a9b8e; font-size: 9px; }
 h1, h2 { font-family: "Playfair Display", Georgia, serif; font-weight: 500; }
 h1 { margin: 0; color: #294740; font-size: clamp(29px, 4vw, 39px); letter-spacing: -.035em; line-height: 1.1; }
-.intro-copy { margin: 0 1px 3px 20px; color: #788a80; font-size: 12px; line-height: 1.8; }
+.intro-copy { margin: 0 1px 3px 20px; color: #788a80; font-size: 12px; line-height: 1.8; text-align: right; }
 
 .scene-wrap {
   position: relative;
@@ -470,7 +508,8 @@ kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; bord
   .distant-island { bottom: 38%; width: 56%; }
   .foreground-shore { width: 72%; }
   .game-shell { width: calc(100% - 28px); padding-top: 17px; }
-  .intro { padding: 25px 1px 16px; }
+  .intro { grid-template-columns: minmax(0, 1fr) minmax(180px, 44%); gap: 12px; padding: 25px 1px 16px; }
+  .pressure-card { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: min(100%, 290px); }
   .intro-copy { max-width: 44%; font-size: 10px; line-height: 1.55; }
   .desktop-break { display: none; }
   .game-hud { top: 9px; left: 9px; right: 9px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
@@ -512,8 +551,11 @@ kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; bord
   .instructions-dialog { padding: 31px 24px 24px; }
   .instructions-dialog h2 { font-size: 26px; }
   .top-note { display: none; }
-  .intro { align-items: start; flex-direction: column; gap: 8px; }
-  .intro-copy { max-width: none; margin: 0; }
+  .intro { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .intro > * { grid-column: 1; }
+  .intro > div { grid-row: 1; }
+  .pressure-card { grid-row: 2; justify-self: center; width: min(100%, 300px); }
+  .intro-copy { grid-row: 3; max-width: none; margin: 0; text-align: left; }
   .scene-wrap { border-radius: 6px; }
 }
 
@@ -524,4 +566,5 @@ kbd { display: inline-grid; place-items: center; width: 18px; height: 17px; bord
     animation-iteration-count: 1 !important;
   }
   .collector-indicator { animation-duration: .01ms !important; }
+  .pressure-card[data-zone="critical"] { animation-duration: .01ms !important; }
 }

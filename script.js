@@ -12,6 +12,10 @@
   const timerElement = document.getElementById("timer");
   const timerCard = document.querySelector(".timer-card");
   const energyGauge = document.getElementById("energy-gauge");
+  const pressureCard = document.getElementById("pressure-card");
+  const pressureGauge = document.getElementById("pressure-gauge");
+  const pressureValue = document.getElementById("pressure-value");
+  const pressureMarker = document.getElementById("pressure-marker");
   const collectorStatusElement = document.getElementById("collector-status");
   const collectorStatusLabel = document.getElementById("collector-status-label");
   const hintElement = document.getElementById("hint");
@@ -57,6 +61,11 @@
     }
   ];
   const ENERGY_CAPACITY = 1.8;
+  const PRESSURE_WARNING_THRESHOLD = 60;
+  const PRESSURE_CRITICAL_THRESHOLD = 85;
+  const PRESSURE_BUILD_RATE = 24;
+  const PRESSURE_RELIEF_RATE = 8;
+  const PRESSURE_CHARGE_RELIEF_RATE = 18;
   const GAME_DURATION = 120;
   const COLLECTOR_PATH_DURATION = 24;
   const SUN_SWEEP_DURATION = 600;
@@ -80,6 +89,7 @@
     score: 0,
     timer: GAME_DURATION,
     energy: 0,
+    pressure: 0,
     sunlight: 1,
     gameOver: false,
     isPaused: false,
@@ -828,6 +838,15 @@
     progressFill.style.width = `${percent}%`;
     progressValue.textContent = `${percent}%`;
     energyGauge.setAttribute("aria-valuenow", String(percent));
+    const pressure = Math.round(state.pressure);
+    const pressureZone = pressure >= PRESSURE_CRITICAL_THRESHOLD
+      ? "critical"
+      : pressure >= PRESSURE_WARNING_THRESHOLD ? "warning" : "safe";
+    pressureCard.dataset.zone = pressureZone;
+    pressureValue.textContent = `${pressureZone.toUpperCase()} · ${pressure}%`;
+    pressureGauge.setAttribute("aria-valuenow", String(pressure));
+    pressureGauge.setAttribute("aria-valuetext", `${pressureZone}, ${pressure}%`);
+    pressureMarker.style.left = `${pressure}%`;
     scoreElement.textContent = String(state.score);
     scoreTotalElement.textContent = ` / ${LEVELS.length}`;
     currentLevelElement.textContent = String(state.currentLevel).padStart(2, "0");
@@ -870,6 +889,14 @@
         finishGame(false);
       } else {
         const collision = getBeamCollision(currentCollectorPosition(), getBeam());
+        if (collision.obstructed) {
+          state.pressure = Math.min(100, state.pressure + dt * PRESSURE_BUILD_RATE);
+        } else {
+          const reliefRate = collision.illuminated
+            ? PRESSURE_CHARGE_RELIEF_RATE
+            : PRESSURE_RELIEF_RATE;
+          state.pressure = Math.max(0, state.pressure - dt * reliefRate);
+        }
         if (collision.illuminated) {
           state.collectorStatus = "collecting";
           state.energy = Math.min(ENERGY_CAPACITY, state.energy + dt * state.sunlight);
@@ -902,6 +929,7 @@
     state.score = 0;
     state.timer = GAME_DURATION;
     state.energy = 0;
+    state.pressure = 0;
     state.sunlight = 1;
     state.gameOver = false;
     state.isPaused = false;
