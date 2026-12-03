@@ -51,10 +51,10 @@
       <span class="dialog-mark" aria-hidden="true">✳</span>
       <p class="title-eyebrow">A MOMENT OF GUIDANCE</p>
       <h2 id="instructions-title">Let the light find its way.</h2>
-      <p>First level: use the single mirror. Click to turn it, press <kbd>←</kbd>/<kbd>→</kbd> for small rotations, or drag to aim sunlight at the moving collector. More mirrors unlock later; routes alternate as sunlight shifts and rocks and kelp move. In the final level, coordinate all three mirrors to keep three collectors lit together through dense moving hazards.</p>
+      <p>First level: use the single mirror. Click to turn it, press <kbd>←</kbd>/<kbd>→</kbd> for small rotations, or drag to aim sunlight at the moving collector. More mirrors unlock later; routes alternate as sunlight shifts and rocks and kelp move. In the final level, relay pairs 1+4, 2+5 and 3+6 must keep three moving collectors lit together. Blocked paths build pressure; critical pressure slows charging. Complete the relay before its 38-second clock expires.</p>
       <p>Collectors earn 10 points per second of illumination. Each objective adds 100 points and its level adds 200. Clear in under 15 seconds for up to 150 efficiency points, and finish all six levels for 300 more.</p>
       <div class="instruction-controls">
-        <span><kbd>1</kbd>–<kbd>3</kbd> Select unlocked mirrors</span>
+        <span><kbd>1</kbd>–<kbd>6</kbd> Select unlocked mirrors</span>
         <span><kbd>←</kbd> <kbd>→</kbd> Rotate the selected mirror</span>
         <span><span class="drag-icon" aria-hidden="true">↔</span> Click a mirror to turn it; drag to aim</span>
       </div>
@@ -115,7 +115,7 @@
           <strong><span id="score">0</span> <small>PTS</small></strong>
         </div>
         <div class="hud-card timer-card">
-          <span class="hud-label">TIME LEFT</span>
+          <span class="hud-label" id="timer-heading">TIME LEFT</span>
           <strong id="timer" aria-label="Time remaining">02:00</strong>
         </div>
         <div class="hud-card collector-card">
@@ -142,7 +142,7 @@
 
     <footer class="footer">
       <div class="legend"><span class="legend-sun">☼</span> <span>Turn a mirror to catch the sun</span></div>
-      <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>rotate · <kbd>1</kbd><span id="extra-mirror-keys" hidden>–<kbd>3</kbd></span> select</span></div>
+      <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>rotate · <kbd>1</kbd><span id="extra-mirror-keys" hidden>–<kbd id="mirror-key-end">3</kbd></span> select</span></div>
       <button id="reset" type="button" class="reset-button">RESET DAY <span aria-hidden="true">↻</span></button>
     </footer>
   </main>
