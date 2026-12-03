@@ -11,7 +11,7 @@
   const poolNameElement = document.getElementById("pool-name");
   const timerElement = document.getElementById("timer");
   const timerCard = document.querySelector(".timer-card");
-  const pressureGauge = document.getElementById("pressure-gauge");
+  const energyGauge = document.getElementById("energy-gauge");
   const collectorStatusElement = document.getElementById("collector-status");
   const collectorStatusLabel = document.getElementById("collector-status-label");
   const hintElement = document.getElementById("hint");
@@ -56,7 +56,7 @@
       collectorPath: [[787, 407], [803, 387], [827, 386], [843, 404], [833, 424], [812, 431], [791, 421]]
     }
   ];
-  const PRESSURE_TARGET = 1.8;
+  const ENERGY_CAPACITY = 1.8;
   const GAME_DURATION = 120;
   const COLLECTOR_PATH_DURATION = 24;
   const SUN_SWEEP_DURATION = 600;
@@ -64,7 +64,7 @@
   const COLLECTOR_LABELS = {
     idle: "STANDBY",
     searching: "SEARCHING",
-    collecting: "ILLUMINATING",
+    collecting: "CHARGING",
     blocked: "BLOCKED",
     complete: "COMPLETE",
     "time-expired": "TIME EXPIRED"
@@ -79,7 +79,7 @@
     currentLevel: 1,
     score: 0,
     timer: GAME_DURATION,
-    pressure: 0,
+    energy: 0,
     sunlight: 1,
     gameOver: false,
     isPaused: false,
@@ -391,7 +391,7 @@
     ctx.ellipse(0, 7, r * 1.55, r * .88, -.12, 0, Math.PI * 2);
     ctx.fill();
     const water = ctx.createRadialGradient(-r * .35, -r * .25, 2, 0, 0, r * 1.35);
-    water.addColorStop(0, state.pressure > 0 ? "#c8dfbc" : pool.color);
+    water.addColorStop(0, state.energy > 0 ? "#c8dfbc" : pool.color);
     water.addColorStop(.48, "#83b8a8");
     water.addColorStop(1, "#4e8178");
     ctx.fillStyle = water;
@@ -426,7 +426,7 @@
     ctx.stroke();
     ctx.restore();
 
-    const glimmer = Math.min(1, state.pressure / PRESSURE_TARGET);
+    const glimmer = Math.min(1, state.energy / ENERGY_CAPACITY);
     if (glimmer > 0) {
       const halo = ctx.createRadialGradient(pool.x, pool.y, 2, pool.x, pool.y, 62 + pulse * 8);
       halo.addColorStop(0, `rgba(255,225,158,${.1 + glimmer * .3})`);
@@ -434,7 +434,7 @@
       ctx.fillStyle = halo;
       ctx.fillRect(pool.x - 75, pool.y - 75, 150, 150);
     }
-    if (state.pressure > 1.35) {
+    if (state.energy > ENERGY_CAPACITY * .75) {
       ctx.fillStyle = `rgba(255,230,173,${.58 + pulse * .3})`;
       ctx.beginPath();
       ctx.arc(pool.x, pool.y, 5 + pulse * 2, 0, Math.PI * 2);
@@ -824,10 +824,10 @@
   }
 
   function updateHud() {
-    const percent = Math.min(100, Math.floor(state.pressure / PRESSURE_TARGET * 100));
+    const percent = Math.min(100, Math.floor(state.energy / ENERGY_CAPACITY * 100));
     progressFill.style.width = `${percent}%`;
     progressValue.textContent = `${percent}%`;
-    pressureGauge.setAttribute("aria-valuenow", String(percent));
+    energyGauge.setAttribute("aria-valuenow", String(percent));
     scoreElement.textContent = String(state.score);
     scoreTotalElement.textContent = ` / ${LEVELS.length}`;
     currentLevelElement.textContent = String(state.currentLevel).padStart(2, "0");
@@ -872,10 +872,10 @@
         const collision = getBeamCollision(currentCollectorPosition(), getBeam());
         if (collision.illuminated) {
           state.collectorStatus = "collecting";
-          state.pressure = Math.min(PRESSURE_TARGET, state.pressure + dt * state.sunlight);
-          if (state.pressure >= PRESSURE_TARGET) {
+          state.energy = Math.min(ENERGY_CAPACITY, state.energy + dt * state.sunlight);
+          if (state.energy >= ENERGY_CAPACITY) {
             state.score++;
-            state.pressure = 0;
+            state.energy = 0;
             if (state.currentLevel === LEVELS.length) {
               finishGame(true);
             } else {
@@ -887,7 +887,7 @@
           }
         } else {
           state.collectorStatus = collision.obstructed ? "blocked" : "searching";
-          state.pressure = Math.max(0, state.pressure - dt * .34);
+          state.energy = Math.max(0, state.energy - dt * .34);
         }
       }
     }
@@ -901,7 +901,7 @@
     state.currentLevel = 1;
     state.score = 0;
     state.timer = GAME_DURATION;
-    state.pressure = 0;
+    state.energy = 0;
     state.sunlight = 1;
     state.gameOver = false;
     state.isPaused = false;
