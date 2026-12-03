@@ -6,7 +6,6 @@
   const progressFill = document.getElementById("progress-fill");
   const progressValue = document.getElementById("progress-value");
   const scoreElement = document.getElementById("score");
-  const scoreTotalElement = document.getElementById("score-total");
   const currentLevelElement = document.getElementById("current-level");
   const poolNameElement = document.getElementById("pool-name");
   const timerElement = document.getElementById("timer");
@@ -75,6 +74,12 @@
   const PRESSURE_RELIEF_RATE = 8;
   const PRESSURE_CHARGE_RELIEF_RATE = 18;
   const GAME_DURATION = 120;
+  const POINTS_PER_ILLUMINATED_SECOND = 10;
+  const OBJECTIVE_COMPLETION_BONUS = 100;
+  const LEVEL_COMPLETION_BONUS = 200;
+  const GAME_COMPLETION_BONUS = 300;
+  const EFFICIENCY_BONUS_WINDOW_SECONDS = 15;
+  const EFFICIENCY_POINTS_PER_SECOND = 10;
   const TIDE_CYCLE_DURATION = 80;
   const TIDE_LOW_SURFACE_Y = 570;
   const TIDE_HIGH_SURFACE_Y = 380;
@@ -99,6 +104,7 @@
   const state = {
     currentLevel: 1,
     score: 0,
+    objectiveStartedAt: 0,
     timer: GAME_DURATION,
     energy: 0,
     pressure: 0,
@@ -992,8 +998,7 @@
     tideNote.dataset.tideState = tideState;
     tideStatusElement.textContent = tideLabels[tideState];
     tideReadout.textContent = `${tidePercent}%`;
-    scoreElement.textContent = String(state.score);
-    scoreTotalElement.textContent = ` / ${LEVELS.length}`;
+    scoreElement.textContent = Math.floor(state.score).toLocaleString();
     currentLevelElement.textContent = String(state.currentLevel).padStart(2, "0");
     if (!state.gameOver) poolNameElement.textContent = currentLevelData().name;
     const remaining = Math.max(0, Math.ceil(state.timer));
@@ -1010,8 +1015,8 @@
     completionEyebrow.textContent = won ? "THE COVE IS GLOWING" : "THE SUN HAS SET";
     completionTitle.textContent = won ? "Beautifully done." : "Time has drifted away.";
     completionMessage.textContent = won
-      ? "You brought a little warmth to every pool."
-      : "The last light has faded. Take a breath and try again.";
+      ? `You brought a little warmth to every pool. Final score: ${Math.floor(state.score).toLocaleString()} points.`
+      : `The last light has faded. Your score: ${Math.floor(state.score).toLocaleString()} points. Take a breath and try again.`;
     document.getElementById("play-again-label").textContent = won ? "Wander again" : "Try again";
   }
 
@@ -1045,17 +1050,32 @@
         }
         if (collision.illuminated) {
           state.collectorStatus = "collecting";
+          state.score += dt * POINTS_PER_ILLUMINATED_SECOND;
           state.energy = Math.min(ENERGY_CAPACITY, state.energy + dt * state.sunlight);
           if (state.energy >= ENERGY_CAPACITY) {
-            state.score++;
             state.energy = 0;
+            const objectiveElapsed = GAME_DURATION - state.timer - state.objectiveStartedAt;
+            const efficiencyBonus = Math.max(
+              0,
+              Math.floor((EFFICIENCY_BONUS_WINDOW_SECONDS - objectiveElapsed) * EFFICIENCY_POINTS_PER_SECOND)
+            );
+            state.score += OBJECTIVE_COMPLETION_BONUS + LEVEL_COMPLETION_BONUS + efficiencyBonus;
+            const scoreFeedback = [
+              `+${OBJECTIVE_COMPLETION_BONUS} OBJECTIVE`,
+              `+${LEVEL_COMPLETION_BONUS} LEVEL`
+            ];
+            if (efficiencyBonus > 0) scoreFeedback.push(`+${efficiencyBonus} EFFICIENCY`);
             if (state.currentLevel === LEVELS.length) {
+              state.score += GAME_COMPLETION_BONUS;
+              scoreFeedback.push(`+${GAME_COMPLETION_BONUS} ALL LEVELS`);
+              hintElement.textContent = scoreFeedback.join(" · ");
               finishGame(true);
             } else {
               state.currentLevel++;
+              state.objectiveStartedAt = GAME_DURATION - state.timer;
               state.collectorStatus = "searching";
               poolNameElement.textContent = currentLevelData().name;
-              hintElement.textContent = "Lovely — now find the next little glow";
+              hintElement.textContent = `${scoreFeedback.join(" · ")} · Find the next glow`;
             }
           }
         } else {
@@ -1075,6 +1095,7 @@
     state.started = true;
     state.currentLevel = 1;
     state.score = 0;
+    state.objectiveStartedAt = 0;
     state.timer = GAME_DURATION;
     state.energy = 0;
     state.pressure = 0;
