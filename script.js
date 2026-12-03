@@ -35,7 +35,12 @@
   const H = 675;
   const BEAM_COLLISION_PADDING = 8;
   const MIRROR_INTERACTION_RADIUS = 48;
-  const BEAM_OBSTACLES = [{ x: 650, y: 435, radius: 19 }];
+  const BEAM_OBSTACLES = [
+    { x: 650, y: 435, radius: 19, type: "rock" },
+    { x: 476, y: 444, radius: 17, type: "rock" },
+    { x: 744, y: 466, radius: 13, type: "kelp" },
+    { x: 938, y: 472, radius: 18, type: "rock" }
+  ];
   const LEVELS = [
     {
       name: "Anemone Cove",
@@ -702,16 +707,43 @@
 
   function drawObstacle(obstacle, hit) {
     const { x, y } = obstacle;
+    const scale = obstacle.radius / 19;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    if (obstacle.type === "kelp") {
+      ctx.fillStyle = "rgba(36,65,58,.17)";
+      ctx.beginPath();
+      ctx.ellipse(0, 7, 18, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hit ? "rgba(255,218,146,.92)" : "#587f68";
+      ctx.lineWidth = 3;
+      for (let i = -2; i <= 2; i++) {
+        const sway = Math.sin(state.time * .8 + i) * 4;
+        ctx.beginPath();
+        ctx.moveTo(i * 4, 5);
+        ctx.quadraticCurveTo(i * 5 + sway, -12, i * 4 + sway, -31 - Math.abs(i) * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(i * 4 + sway, -20);
+        ctx.quadraticCurveTo(i * 10 + sway, -24, i * 9 + sway, -29);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
     ctx.fillStyle = "rgba(36,65,58,.16)";
     ctx.beginPath();
-    ctx.ellipse(x + 2, y + 9, 23, 7, -.08, 0, Math.PI * 2);
+    ctx.ellipse(2, 9, 23, 7, -.08, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#818c78";
     smoothShape([
-      [x - 22, y + 5], [x - 19, y - 5], [x - 10, y - 13],
-      [x + 1, y - 12], [x + 12, y - 8], [x + 20, y + 1],
-      [x + 16, y + 9], [x + 4, y + 13], [x - 13, y + 11]
+      [-22, 5], [-19, -5], [-10, -13],
+      [1, -12], [12, -8], [20, 1],
+      [16, 9], [4, 13], [-13, 11]
     ]);
     ctx.fill();
     ctx.strokeStyle = hit ? "rgba(255,218,146,.92)" : "rgba(65,91,76,.45)";
@@ -721,9 +753,10 @@
     ctx.strokeStyle = "rgba(233,225,189,.55)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(x - 11, y - 4);
-    ctx.quadraticCurveTo(x - 4, y - 11, x + 5, y - 7);
+    ctx.moveTo(-11, -4);
+    ctx.quadraticCurveTo(-4, -11, 5, -7);
     ctx.stroke();
+    ctx.restore();
   }
 
   function drawCollectorPath(points) {
