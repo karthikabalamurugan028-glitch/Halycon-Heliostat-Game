@@ -45,26 +45,31 @@
   const LEVELS = [
     {
       name: "Anemone Cove",
+      collectorPathDuration: 24,
       pool: { x: 875, y: 493, radius: 32, color: "#efb678" },
       collectorPath: [[842, 485], [862, 463], [890, 465], [909, 489], [896, 513], [870, 522], [846, 507]]
     },
     {
       name: "Glasswater Pool",
+      collectorPathDuration: 20,
       pool: { x: 992, y: 406, radius: 29, color: "#a9d8bd" },
       collectorPath: [[963, 401], [982, 382], [1007, 385], [1022, 405], [1009, 425], [985, 429], [966, 415]]
     },
     {
       name: "Little Kelp Garden",
+      collectorPathDuration: 18,
       pool: { x: 738, y: 532, radius: 33, color: "#e7c982" },
       collectorPath: [[704, 528], [725, 509], [751, 511], [771, 530], [759, 551], [737, 557], [713, 545]]
     },
     {
       name: "Seafoam Basin",
+      collectorPathDuration: 16,
       pool: { x: 1050, y: 526, radius: 30, color: "#8fcaba" },
       collectorPath: [[1017, 522], [1037, 502], [1062, 504], [1081, 523], [1070, 545], [1048, 552], [1026, 542]]
     },
     {
       name: "Starfish Hollow",
+      collectorPathDuration: 14,
       pool: { x: 815, y: 408, radius: 28, color: "#f0a36f" },
       collectorPath: [[787, 407], [803, 387], [827, 386], [843, 404], [833, 424], [812, 431], [791, 421]]
     }
@@ -85,7 +90,6 @@
   const TIDE_CYCLE_DURATION = 80;
   const TIDE_LOW_SURFACE_Y = 570;
   const TIDE_HIGH_SURFACE_Y = 380;
-  const COLLECTOR_PATH_DURATION = 24;
   const SUN_SWEEP_DURATION = 600;
   const SUN_SHIMMER_DURATION = 12;
   const COLLECTOR_LABELS = {
@@ -149,7 +153,7 @@
     extraMirrorKeys.hidden = isTutorial;
     levelGuidanceElement.textContent = isTutorial
       ? "One mirror only. Rotate with ← → or click, then drag to aim at the moving collector."
-      : "All three mirrors are unlocked. Rotate or drag them to guide sunlight around the reef.";
+      : "All three mirrors are unlocked. Collectors move faster now; rotate or drag to guide sunlight around the reef.";
     canvas.setAttribute(
       "aria-label",
       isTutorial
@@ -163,7 +167,7 @@
 
   function getCollectorPosition(level, elapsed) {
     const points = level.collectorPath;
-    const progress = (Math.max(0, elapsed) % COLLECTOR_PATH_DURATION) / COLLECTOR_PATH_DURATION * points.length;
+    const progress = (Math.max(0, elapsed) % level.collectorPathDuration) / level.collectorPathDuration * points.length;
     const segment = Math.floor(progress);
     const t = progress - segment;
     const tSquared = t * t;
