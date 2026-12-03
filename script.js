@@ -32,6 +32,8 @@
   const completionEyebrow = document.getElementById("completion-eyebrow");
   const completionTitle = document.getElementById("completion-title");
   const completionMessage = document.getElementById("completion-message");
+  const pauseDialog = document.getElementById("pause-dialog");
+  const resumeButton = document.getElementById("resume-game");
   const musicButton = document.getElementById("music-button");
   const effectsButton = document.getElementById("effects-button");
   const titleScreen = document.getElementById("title-screen");
@@ -1362,8 +1364,8 @@
     if (!state.lastTime) state.lastTime = timestamp;
     const dt = Math.min((timestamp - state.lastTime) / 1000, .05);
     state.lastTime = timestamp;
-    state.time += dt;
     if (state.started && !state.gameOver && !state.isPaused) {
+      state.time += dt;
       const previousTimer = state.timer;
       const previousLevelTimer = state.levelTimer;
       state.timer = Math.max(0, state.timer - dt);
@@ -1467,12 +1469,16 @@
         }
       }
     }
-    updateHud();
-    draw();
+    if (!state.isPaused) {
+      updateHud();
+      draw();
+    }
     requestAnimationFrame(tick);
   }
 
   function resetGame(startLevel = state.selectedStartLevel) {
+    if (pauseDialog.open) pauseDialog.close();
+    gameShell.classList.remove("is-paused");
     state.started = true;
     state.currentLevel = Math.min(
       Math.max(1, startLevel),
@@ -1524,11 +1530,43 @@
   }
 
   function returnToLevelSelect() {
+    if (pauseDialog.open) pauseDialog.close();
     state.started = false;
+    state.gameOver = false;
+    state.isPaused = false;
+    state.pointerDown = false;
+    state.pointerStart = null;
+    completion.hidden = true;
+    gameShell.classList.remove("is-paused");
     gameShell.hidden = true;
     titleScreen.hidden = false;
     levelSelect.open = true;
     updateLevelSelector();
+    document.getElementById("start-game").focus();
+  }
+
+  function pauseGame() {
+    if (!state.started || state.gameOver || state.isPaused) return;
+    state.isPaused = true;
+    state.pointerDown = false;
+    state.pointerStart = null;
+    gameShell.classList.add("is-paused");
+    pauseDialog.showModal();
+    resumeButton.focus();
+  }
+
+  function resumeGame() {
+    if (!state.started || state.gameOver || !state.isPaused) return;
+    state.isPaused = false;
+    gameShell.classList.remove("is-paused");
+    state.lastTime = performance.now();
+    pauseDialog.close();
+    canvas.focus();
+  }
+
+  function restartGame() {
+    resetGame(state.currentLevel);
+    beginGame();
   }
 
   function updateAudioControls() {
@@ -1669,6 +1707,7 @@
   }
 
   canvas.addEventListener("pointerdown", event => {
+    if (!state.started || state.gameOver || state.isPaused) return;
     state.pointerDown = true;
     canvas.setPointerCapture(event.pointerId);
     const point = canvasPointFromEvent(event);
@@ -1684,7 +1723,7 @@
     canvas.focus();
   });
   canvas.addEventListener("pointermove", event => {
-    if (!state.pointerDown) return;
+    if (!state.started || state.gameOver || state.isPaused || !state.pointerDown) return;
     if (state.pointerStart.onMirror && !state.pointerStart.dragging) {
       const dx = event.clientX - state.pointerStart.x;
       const dy = event.clientY - state.pointerStart.y;
@@ -1694,6 +1733,7 @@
     setAngleFromPointer(event);
   });
   canvas.addEventListener("pointerup", () => {
+    if (state.isPaused || !state.pointerDown) return;
     if (state.pointerStart && state.pointerStart.onMirror && !state.pointerStart.dragging) {
       changeAngle(Math.PI / 12);
       draw();
@@ -1708,6 +1748,7 @@
     state.pointerStart = null;
   });
   canvas.addEventListener("keydown", event => {
+    if (!state.started || state.gameOver || state.isPaused) return;
     const mirrorNumber = Number(event.key);
     if (Number.isInteger(mirrorNumber) && mirrorNumber >= 1 && mirrorNumber <= mirrors.length) {
       const mirrorIndex = availableMirrorIndices()[mirrorNumber - 1];
@@ -1723,9 +1764,22 @@
       changeAngle(.06);
     }
   });
-  document.getElementById("reset").addEventListener("click", () => resetGame());
+  document.getElementById("restart-game").addEventListener("click", restartGame);
+  document.getElementById("paused-restart-game").addEventListener("click", restartGame);
   document.getElementById("play-again").addEventListener("click", () => resetGame());
-  document.getElementById("back-to-level-select").addEventListener("click", returnToLevelSelect);
+  document.getElementById("main-menu").addEventListener("click", returnToLevelSelect);
+  document.getElementById("paused-main-menu").addEventListener("click", returnToLevelSelect);
+  document.getElementById("pause-game").addEventListener("click", pauseGame);
+  resumeButton.addEventListener("click", resumeGame);
+  pauseDialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    resumeGame();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !state.isPaused) return;
+    event.preventDefault();
+    resumeGame();
+  });
   musicButton.addEventListener("click", toggleMusic);
   effectsButton.addEventListener("click", toggleEffects);
   document.addEventListener("click", event => {

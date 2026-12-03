@@ -557,6 +557,34 @@ h1 { margin: 0; color: #294740; font-size: clamp(29px, 4vw, 39px); letter-spacin
 }
 .completion-card button span { margin-left: 12px; color: #d9e3cb; }
 
+.game-shell.is-paused * { animation-play-state: paused !important; }
+.pause-dialog {
+  width: min(340px, calc(100% - 32px));
+  padding: 29px 25px 26px;
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 8px;
+  background: #f7f5e9;
+  color: #315347;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(22, 53, 47, .2);
+}
+.pause-dialog::backdrop { background: rgba(31, 62, 54, .3); backdrop-filter: blur(3px); }
+.pause-dialog .eyebrow { margin-top: 9px; }
+.pause-dialog h2 { margin: 0; font-size: 30px; }
+.pause-message { margin: 9px 0 20px; color: #7c8b7e; font-size: 12px; }
+.pause-dialog-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pause-dialog-actions button {
+  border: 0;
+  border-radius: 4px;
+  padding: 11px 14px;
+  background: #527b65;
+  color: #fffdf2;
+  cursor: pointer;
+  font-size: 11px;
+}
+.pause-dialog-actions button.secondary { background: #e4e9dc; color: #4c6854; }
+.pause-dialog-actions button:focus-visible { outline: 2px solid #d49a58; outline-offset: 3px; }
+
 .footer { justify-content: space-between; min-height: 53px; color: #788a80; }
 .legend { gap: 8px; font-size: 10px; }
 .legend-sun { color: #d49a58; font-size: 18px; }

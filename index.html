@@ -58,6 +58,7 @@
       <h2 id="instructions-title">Let the light find its way.</h2>
       <p>First level: use the single mirror. Click to turn it, press <kbd>←</kbd>/<kbd>→</kbd> for small rotations, or drag to aim sunlight at the moving collector. More mirrors unlock later; routes alternate as sunlight shifts and rocks and kelp move. In the final level, relay pairs 1+4, 2+5 and 3+6 must keep three moving collectors lit together. Blocked paths build pressure; critical pressure slows charging. Complete the relay before its 38-second clock expires.</p>
       <p>Collectors earn 10 points per second of illumination. Each objective adds 100 points and its level adds 200. Clear in under 15 seconds for up to 150 efficiency points, and finish all six levels for 300 more.</p>
+      <p>Pause stops the timer and movement. Resume continues, Restart resets the current level, and Main Menu returns to level select. Press <kbd>Esc</kbd> to resume.</p>
       <div class="instruction-controls">
         <span><kbd>1</kbd>–<kbd>6</kbd> Select unlocked mirrors</span>
         <span><kbd>←</kbd> <kbd>→</kbd> Rotate the selected mirror</span>
@@ -153,9 +154,21 @@
     <footer class="footer">
       <div class="legend"><span class="legend-sun">☼</span> <span>Turn a mirror to catch the sun</span></div>
       <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>rotate · <kbd>1</kbd><span id="extra-mirror-keys" hidden>–<kbd id="mirror-key-end">3</kbd></span> select</span></div>
-      <button id="back-to-level-select" type="button" class="reset-button level-menu-button">LEVELS <span aria-hidden="true">↖</span></button>
-      <button id="reset" type="button" class="reset-button">RESET DAY <span aria-hidden="true">↻</span></button>
+      <button id="main-menu" type="button" class="reset-button level-menu-button">MAIN MENU <span aria-hidden="true">↖</span></button>
+      <button id="restart-game" type="button" class="reset-button">RESTART <span aria-hidden="true">↻</span></button>
+      <button id="pause-game" type="button" class="reset-button">PAUSE <span aria-hidden="true">Ⅱ</span></button>
     </footer>
+    <dialog class="pause-dialog" id="pause-dialog" aria-labelledby="pause-title">
+      <span class="completion-icon" aria-hidden="true">Ⅱ</span>
+      <p class="eyebrow">TAKE A BREATH</p>
+      <h2 id="pause-title">Game paused</h2>
+      <p class="pause-message">The timer and tide are holding still.</p>
+      <div class="pause-dialog-actions">
+        <button id="resume-game" type="button">Resume</button>
+        <button id="paused-restart-game" class="secondary" type="button">Restart</button>
+        <button id="paused-main-menu" class="secondary" type="button">Main Menu</button>
+      </div>
+    </dialog>
   </main>
   <script src="script.js"></script>
 </body>
