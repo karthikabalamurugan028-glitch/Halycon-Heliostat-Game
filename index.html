@@ -36,11 +36,16 @@
       <p class="title-description">A quiet cove. A turning sun.<br>Bring a little light to the pools below.</p>
       <nav class="title-actions" aria-label="Main menu">
         <button class="title-button start-button" id="start-game" type="button">
-          <span>Start game</span><span class="button-arrow" aria-hidden="true">↗</span>
+          <span id="start-game-label">Start game</span><span class="button-arrow" aria-hidden="true">↗</span>
         </button>
         <button class="title-button secondary-button" id="open-instructions" type="button">Instructions</button>
         <button class="title-button exit-button" id="exit-game" type="button">Exit</button>
       </nav>
+      <details class="level-select" id="level-select">
+        <summary><span>LEVEL SELECT</span><span id="level-select-summary">1 OF 6 UNLOCKED</span></summary>
+        <div class="level-grid" id="level-grid" aria-label="Available levels"></div>
+      </details>
+      <p class="level-progress-message" id="level-progress-message" role="status" aria-live="polite">Complete levels to unlock the next one.</p>
       <p class="exit-message" id="exit-message" role="status" hidden>Thanks for visiting. You can close this tab whenever you're ready.</p>
     </section>
     <div class="title-bottom" aria-hidden="true">
@@ -143,6 +148,7 @@
     <footer class="footer">
       <div class="legend"><span class="legend-sun">☼</span> <span>Turn a mirror to catch the sun</span></div>
       <div class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> <span>rotate · <kbd>1</kbd><span id="extra-mirror-keys" hidden>–<kbd id="mirror-key-end">3</kbd></span> select</span></div>
+      <button id="back-to-level-select" type="button" class="reset-button level-menu-button">LEVELS <span aria-hidden="true">↖</span></button>
       <button id="reset" type="button" class="reset-button">RESET DAY <span aria-hidden="true">↻</span></button>
     </footer>
   </main>

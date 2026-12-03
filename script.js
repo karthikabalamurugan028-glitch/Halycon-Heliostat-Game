@@ -35,6 +35,11 @@
   const soundButton = document.getElementById("sound-button");
   const titleScreen = document.getElementById("title-screen");
   const gameShell = document.getElementById("game-shell");
+  const levelSelect = document.getElementById("level-select");
+  const levelGrid = document.getElementById("level-grid");
+  const levelSelectSummary = document.getElementById("level-select-summary");
+  const levelProgressMessage = document.getElementById("level-progress-message");
+  const startGameLabel = document.getElementById("start-game-label");
   const instructionsDialog = document.getElementById("instructions-dialog");
   const exitMessage = document.getElementById("exit-message");
   const W = 1200;
@@ -139,6 +144,25 @@
       ]
     }
   ];
+  const SESSION_PROGRESS_KEY = "halcyon-heliostat-completed-through";
+  let progressStorageError = "";
+
+  function loadCompletedThrough() {
+    try {
+      const saved = sessionStorage.getItem(SESSION_PROGRESS_KEY);
+      const completedThrough = Number(saved);
+      return Number.isInteger(completedThrough) && completedThrough >= 0 && completedThrough <= LEVELS.length
+        ? completedThrough
+        : 0;
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      console.error("Could not load level progress from this browser session.", error);
+      progressStorageError = "Session progress could not be loaded in this browser.";
+      return 0;
+    }
+  }
+
+  const initialCompletedThrough = loadCompletedThrough();
   const ENERGY_CAPACITY = 1.8;
   const PRESSURE_WARNING_THRESHOLD = 60;
   const PRESSURE_CRITICAL_THRESHOLD = 85;
@@ -175,7 +199,9 @@
   ];
   const sun = { x: 120, y: 112 };
   const state = {
-    currentLevel: 1,
+    currentLevel: Math.min(LEVELS.length, initialCompletedThrough + 1),
+    completedThrough: initialCompletedThrough,
+    selectedStartLevel: Math.min(LEVELS.length, initialCompletedThrough + 1),
     score: 0,
     objectiveStartedAt: 0,
     timer: GAME_DURATION,
@@ -212,6 +238,68 @@
 
   function currentLevelData() {
     return LEVELS[state.currentLevel - 1];
+  }
+
+  function updateLevelSelector() {
+    const unlockedThrough = Math.min(LEVELS.length, state.completedThrough + 1);
+    levelSelectSummary.textContent = `${unlockedThrough} OF ${LEVELS.length} UNLOCKED`;
+    levelGrid.replaceChildren();
+    LEVELS.forEach((level, index) => {
+      const levelNumber = index + 1;
+      const completed = levelNumber <= state.completedThrough;
+      const unlocked = levelNumber <= unlockedThrough;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "level-choice";
+      button.disabled = !unlocked;
+      button.dataset.state = completed ? "completed" : unlocked ? "unlocked" : "locked";
+      button.setAttribute("aria-pressed", String(levelNumber === state.selectedStartLevel));
+      button.setAttribute(
+        "aria-label",
+        `Level ${String(levelNumber).padStart(2, "0")}: ${level.name}, ${completed ? "completed" : unlocked ? "unlocked" : "locked"}`
+      );
+
+      const number = document.createElement("span");
+      number.className = "level-number";
+      number.textContent = String(levelNumber).padStart(2, "0");
+      const name = document.createElement("span");
+      name.className = "level-name";
+      name.textContent = level.name;
+      const status = document.createElement("span");
+      status.className = "level-state";
+      status.textContent = completed ? "DONE" : unlocked ? "OPEN" : "LOCKED";
+      button.append(number, name, status);
+      button.addEventListener("click", () => {
+        state.selectedStartLevel = levelNumber;
+        updateLevelSelector();
+      });
+      levelGrid.append(button);
+    });
+
+    startGameLabel.textContent = state.selectedStartLevel === 1
+      ? "Start game"
+      : `Start level ${String(state.selectedStartLevel).padStart(2, "0")}`;
+    levelProgressMessage.textContent = progressStorageError ||
+      (state.completedThrough === LEVELS.length
+        ? `All ${LEVELS.length} levels completed. Choose any level to replay.`
+        : `${state.completedThrough} of ${LEVELS.length} completed · Level ${String(unlockedThrough).padStart(2, "0")} unlocked`);
+  }
+
+  function recordLevelCompletion(levelNumber) {
+    if (levelNumber > state.completedThrough) {
+      state.completedThrough = levelNumber;
+      if (state.selectedStartLevel === levelNumber && levelNumber < LEVELS.length) {
+        state.selectedStartLevel = levelNumber + 1;
+      }
+      try {
+        sessionStorage.setItem(SESSION_PROGRESS_KEY, String(state.completedThrough));
+      } catch (error) {
+        if (!(error instanceof DOMException)) throw error;
+        console.error("Could not save level progress to this browser session.", error);
+        progressStorageError = "Level progress could not be saved in this browser session.";
+      }
+    }
+    updateLevelSelector();
   }
 
   function availableMirrorIndices() {
@@ -1325,6 +1413,7 @@
               Math.floor((EFFICIENCY_BONUS_WINDOW_SECONDS - objectiveElapsed) * EFFICIENCY_POINTS_PER_SECOND)
             );
             state.score += OBJECTIVE_COMPLETION_BONUS + LEVEL_COMPLETION_BONUS + efficiencyBonus;
+            recordLevelCompletion(state.currentLevel);
             const scoreFeedback = [
               `+${OBJECTIVE_COMPLETION_BONUS} OBJECTIVE`,
               `+${LEVEL_COMPLETION_BONUS} LEVEL`
@@ -1362,14 +1451,17 @@
     requestAnimationFrame(tick);
   }
 
-  function resetGame() {
+  function resetGame(startLevel = state.selectedStartLevel) {
     state.started = true;
-    state.currentLevel = 1;
+    state.currentLevel = Math.min(
+      Math.max(1, startLevel),
+      Math.min(LEVELS.length, state.completedThrough + 1)
+    );
     state.score = 0;
     state.objectiveStartedAt = 0;
     state.timer = GAME_DURATION;
     state.energy = 0;
-    state.collectorEnergies = [0];
+    state.collectorEnergies = Array(levelCollectors(currentLevelData()).length).fill(0);
     state.litCollectors = 0;
     state.pressure = 0;
     state.tideLevel = 0;
@@ -1403,6 +1495,19 @@
     gameShell.hidden = false;
     resize();
     canvas.focus();
+  }
+
+  function startSelectedGame() {
+    resetGame(state.selectedStartLevel);
+    beginGame();
+  }
+
+  function returnToLevelSelect() {
+    state.started = false;
+    gameShell.hidden = true;
+    titleScreen.hidden = false;
+    levelSelect.open = true;
+    updateLevelSelector();
   }
 
   function toggleSound() {
@@ -1487,19 +1592,21 @@
       changeAngle(.06);
     }
   });
-  document.getElementById("reset").addEventListener("click", resetGame);
-  document.getElementById("play-again").addEventListener("click", resetGame);
+  document.getElementById("reset").addEventListener("click", () => resetGame());
+  document.getElementById("play-again").addEventListener("click", () => resetGame());
+  document.getElementById("back-to-level-select").addEventListener("click", returnToLevelSelect);
   soundButton.addEventListener("click", toggleSound);
-  document.getElementById("start-game").addEventListener("click", beginGame);
+  document.getElementById("start-game").addEventListener("click", startSelectedGame);
   document.getElementById("open-instructions").addEventListener("click", () => instructionsDialog.showModal());
   document.getElementById("close-instructions").addEventListener("click", () => instructionsDialog.close());
-  document.getElementById("instructions-play").addEventListener("click", beginGame);
+  document.getElementById("instructions-play").addEventListener("click", startSelectedGame);
   document.getElementById("exit-game").addEventListener("click", () => {
     exitMessage.hidden = false;
     window.close();
   });
   window.addEventListener("resize", resize);
 
+  updateLevelSelector();
   resize();
   requestAnimationFrame(tick);
 })();
