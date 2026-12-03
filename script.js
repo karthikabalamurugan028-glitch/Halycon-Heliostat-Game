@@ -40,13 +40,14 @@
   const BEAM_OBSTACLES = [
     { x: 650, y: 435, radius: 19, type: "rock", motion: { x: 24, y: 12, duration: 7, phase: 0 } },
     { x: 476, y: 444, radius: 17, type: "rock", motion: { x: 0, y: 18, duration: 6, phase: 1 } },
-    { x: 744, y: 466, radius: 13, type: "kelp", motion: { x: 17, y: 0, duration: 5, phase: 2 } },
+    { x: 744, y: 466, radius: 17, type: "kelp", motion: { x: 17, y: 0, duration: 5, phase: 2 } },
     { x: 938, y: 472, radius: 18, type: "rock", motion: { x: 22, y: 12, duration: 8, phase: 3 } }
   ];
   const LEVELS = [
     {
       name: "Anemone Cove",
       collectorPathDuration: 24,
+      sunSweepDuration: 100,
       pool: { x: 875, y: 493, radius: 32, color: "#efb678" },
       collectorPaths: [
         [[842, 485], [862, 463], [890, 465], [909, 489], [896, 513], [870, 522], [846, 507]]
@@ -55,6 +56,7 @@
     {
       name: "Glasswater Pool",
       collectorPathDuration: 20,
+      sunSweepDuration: 82,
       pool: { x: 992, y: 406, radius: 29, color: "#a9d8bd" },
       collectorPaths: [
         [[963, 401], [982, 382], [1007, 385], [1022, 405], [1009, 425], [985, 429], [966, 415]],
@@ -64,6 +66,7 @@
     {
       name: "Little Kelp Garden",
       collectorPathDuration: 18,
+      sunSweepDuration: 68,
       pool: { x: 738, y: 532, radius: 33, color: "#e7c982" },
       collectorPaths: [
         [[704, 528], [725, 509], [751, 511], [771, 530], [759, 551], [737, 557], [713, 545]],
@@ -73,6 +76,7 @@
     {
       name: "Seafoam Basin",
       collectorPathDuration: 16,
+      sunSweepDuration: 56,
       pool: { x: 1050, y: 526, radius: 30, color: "#8fcaba" },
       collectorPaths: [
         [[1017, 522], [1037, 502], [1062, 504], [1081, 523], [1070, 545], [1048, 552], [1026, 542]],
@@ -82,6 +86,7 @@
     {
       name: "Starfish Hollow",
       collectorPathDuration: 14,
+      sunSweepDuration: 46,
       pool: { x: 815, y: 408, radius: 28, color: "#f0a36f" },
       collectorPaths: [
         [[787, 407], [803, 387], [827, 386], [843, 404], [833, 424], [812, 431], [791, 421]],
@@ -105,7 +110,6 @@
   const TIDE_CYCLE_DURATION = 80;
   const TIDE_LOW_SURFACE_Y = 570;
   const TIDE_HIGH_SURFACE_Y = 380;
-  const SUN_SWEEP_DURATION = 100;
   const SUN_SHIMMER_DURATION = 12;
   const COLLECTOR_LABELS = {
     idle: "STANDBY",
@@ -211,7 +215,8 @@
 
   function obstaclePosition(obstacle) {
     const elapsed = GAME_DURATION - state.timer;
-    const phase = elapsed / obstacle.motion.duration * Math.PI * 2 + obstacle.motion.phase;
+    const levelSpeed = 1 + (state.currentLevel - 1) * .14;
+    const phase = elapsed / obstacle.motion.duration * levelSpeed * Math.PI * 2 + obstacle.motion.phase;
     return {
       x: obstacle.x + Math.sin(phase) * obstacle.motion.x,
       y: obstacle.y + Math.cos(phase) * obstacle.motion.y
@@ -239,11 +244,11 @@
 
   function updateSun() {
     const elapsed = GAME_DURATION - state.timer;
-    const phase = (elapsed / SUN_SWEEP_DURATION) * Math.PI * 2 - Math.PI / 2;
+    const phase = (elapsed / currentLevelData().sunSweepDuration) * Math.PI * 2 - Math.PI / 2;
     const shimmerPhase = (elapsed / SUN_SHIMMER_DURATION) * Math.PI * 2;
     const progress = (Math.sin(phase) + 1) / 2;
     sun.x = 120 + progress * (W - 240) + Math.sin(shimmerPhase) * 8;
-    sun.y = 112 - Math.sin(Math.PI * progress) * 35 + (Math.cos(shimmerPhase) - 1) * 2;
+    sun.y = 112 - Math.sin(Math.PI * progress) * 72 + (Math.cos(shimmerPhase) - 1) * 2;
   }
 
   function roundRect(x, y, width, height, radius) {
